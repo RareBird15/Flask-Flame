@@ -1,0 +1,2423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Flask &amp; Flame</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #edf1ea;
+        --surface: #ffffff;
+        --surface-2: #f3f6f0;
+        --ink: #1c2a21;
+        --muted: #4b5a4f;
+        --line: #bfccbc;
+        --accent: #8a5a13;
+        --accent-strong: #6f470c;
+        --on-accent: #ffffff;
+        --focus: #a34d05;
+        --good: #256b2e;
+        --seal: #7a4a21;
+        --cloud-bg: #5d685f;
+        --cloud-ink: #ffffff;
+        --slot-empty-ink: #5a6a5e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1813;
+          --surface: #1a2920;
+          --surface-2: #223529;
+          --ink: #eef3ec;
+          --muted: #b7c7ba;
+          --line: #3c5042;
+          --accent: #e3aa4b;
+          --accent-strong: #f0bc63;
+          --on-accent: #221806;
+          --focus: #f0b35e;
+          --good: #8fd694;
+          --seal: #d99a55;
+          --cloud-bg: #77837a;
+          --cloud-ink: #10150f;
+          --slot-empty-ink: #9db3a2;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        line-height: 1.5;
+      }
+      main { max-width: 68rem; margin: 0 auto; padding: 1rem 1rem 2.5rem; }
+      h1, h2, h3 { font-family: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; line-height: 1.2; }
+      h1 { font-size: 2rem; margin: 0.25rem 0 0.25rem; }
+      h2 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+      h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
+      p { margin: 0.35rem 0 0.75rem; }
+      .lede { color: var(--muted); max-width: 46rem; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+      }
+      :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+      /* Level picker and shops */
+      .level-picker { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 0.25rem; }
+      .level-btn {
+        font: inherit; font-weight: 600; cursor: pointer;
+        padding: 0.55rem 1rem; min-height: 2.75rem;
+        color: var(--ink); background: var(--surface);
+        border: 2px solid var(--line); border-radius: 999px;
+      }
+      .level-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      .level-btn:disabled { cursor: not-allowed; opacity: 0.62; }
+      .level-desc { color: var(--muted); max-width: 46rem; }
+      .shop { margin: 0.75rem 0; }
+      .shop.locked { opacity: 0.85; }
+      .shop-progress { color: var(--muted); margin-bottom: 0.25rem; }
+      .mode-row {
+        display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between;
+      }
+      .mode-row p { margin-bottom: 0.35rem; }
+
+      /* Status bar */
+      .status-bar {
+        display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 0.6rem 1rem; margin: 0.75rem 0;
+      }
+      .status-bar .stat strong { font-size: 1.15rem; }
+      .status-bar .stat span { color: var(--muted); }
+
+      /* Panels */
+      .panel {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 0.85rem 1rem; margin: 0.75rem 0;
+      }
+      .panel p:last-child, .panel ul:last-child { margin-bottom: 0; }
+      .counts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+      .counts-list li {
+        border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.75rem;
+        background: var(--surface-2); font-size: 0.95rem;
+      }
+      .counts-list .dot { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.4em; border: 1px solid rgba(0,0,0,0.35); vertical-align: -0.08em; }
+
+      /* Board */
+      .board {
+        display: grid; gap: 0.75rem; margin: 0.75rem 0;
+        grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      }
+      .flask {
+        font: inherit; text-align: left; cursor: pointer; color: var(--ink);
+        background: var(--surface); border: 2px solid var(--line); border-radius: 14px;
+        padding: 0.6rem 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.45rem;
+        min-height: 3rem;
+      }
+      .flask:hover { border-color: var(--accent); }
+      .flask.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; background: var(--surface-2); }
+      .flask.complete { border-color: var(--good); }
+      .flask-head { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; justify-content: space-between; }
+      .flask-name { font-weight: 700; font-family: Palatino, "Palatino Linotype", Georgia, serif; font-size: 1.05rem; }
+      .badge {
+        font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 0.08rem 0.55rem;
+        border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+      }
+      .badge.good { border-color: var(--good); color: var(--good); }
+      .badge.seal { border-color: var(--seal); color: var(--seal); }
+      .badge.hand { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      .stack { display: flex; flex-direction: column; gap: 0.3rem; }
+      .slot {
+        border-radius: 8px; padding: 0.32rem 0.5rem; min-height: 2rem;
+        display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+        font-size: 0.92rem; font-weight: 600; border: 1px solid rgba(0,0,0,0.25);
+      }
+      .slot .tag { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.92; }
+      .slot.in-hand { box-shadow: 0 0 0 2px var(--focus) inset; }
+      .slot.empty {
+        background: transparent; border: 1px dashed var(--line); color: var(--slot-empty-ink);
+        font-weight: 500; justify-content: center;
+      }
+      .slot.clouded {
+        background: repeating-linear-gradient(45deg, var(--cloud-bg) 0 9px, rgba(0,0,0,0.16) 9px 18px);
+        color: var(--cloud-ink); justify-content: center;
+      }
+      .slot.crystal { background-image: linear-gradient(135deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 45%, rgba(255,255,255,0.22) 100%); }
+
+      /* Controls */
+      .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+      .btn {
+        font: inherit; font-weight: 600; cursor: pointer; min-height: 2.75rem;
+        padding: 0.55rem 1.1rem; border-radius: 10px;
+        border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent);
+      }
+      .btn.secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+      .btn:hover { border-color: var(--accent-strong); }
+
+      /* Text board */
+      .text-board { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+      .text-board li { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.75rem; }
+      .text-board strong { font-family: Palatino, "Palatino Linotype", Georgia, serif; }
+
+      /* Completion */
+      .completion { border: 2px solid var(--good); }
+      .stars { font-size: 2.1rem; letter-spacing: 0.15em; color: var(--accent); margin: 0.2rem 0; }
+      .stars .dim { opacity: 0.3; }
+
+      /* Story mode */
+      .story-panel { border: 2px solid var(--accent); background: var(--surface-2); }
+      .story-panel h2 { color: var(--accent-strong); }
+      .story-text { font-size: 1.05rem; max-width: 44rem; }
+      .title-list { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.5rem; }
+      .title-list li { border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.75rem; background: var(--surface-2); }
+      .title-list .title-flavor { color: var(--muted); margin: 0.2rem 0 0; }
+      .title-flavor-current { font-style: italic; max-width: 44rem; }
+
+      /* Solver help */
+      .hint-panel { border: 2px solid var(--accent); }
+      .hint-panel h2 { color: var(--accent-strong); }
+      .warning-panel { border: 2px solid var(--seal); background: var(--surface-2); }
+      .warning-panel h2 { color: var(--seal); }
+      .stuck-panel { border: 2px solid var(--seal); }
+      .stuck-panel h2 { color: var(--seal); }
+      .solver-panel { border: 2px solid var(--accent); }
+      .solver-step { font-weight: 600; }
+      .solver-board-list { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.4rem; }
+      .solver-board-list li { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.75rem; }
+      .solver-board-list strong { font-family: Palatino, "Palatino Linotype", Georgia, serif; }
+      .panel .controls { margin-bottom: 0; }
+
+      details.help { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.5rem 1rem; margin: 0.75rem 0; }
+      details.help summary { font-weight: 700; cursor: pointer; padding: 0.45rem 0; min-height: 2.75rem; }
+      details.help ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
+      details.help li { margin: 0.2rem 0; }
+      kbd {
+        font-family: inherit; font-weight: 700; border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 6px; padding: 0.02rem 0.4rem; background: var(--surface-2); font-size: 0.9em;
+      }
+      .support-links { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .support-links a {
+        display: inline-block; font-weight: 700; color: var(--accent-strong);
+        background: var(--surface-2); border: 2px solid var(--line); border-radius: 999px;
+        padding: 0.55rem 1rem; min-height: 2.75rem; text-decoration: none;
+      }
+      .support-links a:hover { border-color: var(--accent); text-decoration: underline; }
+      footer { color: var(--muted); font-size: 0.92rem; margin-top: 1.5rem; }
+
+      /* Sound controls */
+      .sound-controls { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: center; margin: 0.5rem 0; }
+      .sound-controls label { font-weight: 700; }
+      .sound-controls input[type="range"] { width: min(16rem, 100%); min-height: 2.75rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Flask &amp; Flame</h1>
+      <p class="lede">You are the alchemist. Sort the potions so every flask holds four layers of a single potion. Potions are always named in words, never shown by color alone, and the whole board is always available as text below the flasks. No timers, no drag-and-drop — just pour, undo, and think.</p>
+
+      <section class="panel" aria-labelledby="progress-heading">
+        <h2 id="progress-heading">Your progress</h2>
+        <p id="progress-summary">Loading your progress…</p>
+        <div class="status-bar" role="region" aria-label="Progress totals">
+          <div class="stat"><span>Total stars (all modes) </span><strong id="stat-total-stars">0</strong></div>
+          <div class="stat"><span>Campaign stars </span><strong id="stat-campaign-stars">0 of 48</strong></div>
+          <div class="stat"><span>Daily stars </span><strong id="stat-daily-stars">0</strong></div>
+          <div class="stat"><span>Endless stars </span><strong id="stat-endless-stars">0</strong></div>
+          <div class="stat"><span>Levels finished </span><strong id="stat-levels-done">0 of 16</strong></div>
+          <div class="stat"><span>Daily streak </span><strong id="stat-streak">0 days</strong></div>
+          <div class="stat"><span>Endless best </span><strong id="stat-endless-best">none yet</strong></div>
+          <div class="stat"><span>Title </span><strong id="stat-title">New Brewer</strong></div>
+        </div>
+        <p>Total stars counts your best stars from every mode together: campaign levels, each day&rsquo;s daily puzzles, and each endless brew. Replaying a puzzle for a better score updates its stars; replaying it does not count the same puzzle twice.</p>
+        <h3>Star rewards</h3>
+        <p id="rewards-summary">Loading your title…</p>
+        <p class="title-flavor-current" id="title-flavor"></p>
+        <ul class="title-list" id="title-ladder" aria-label="Title milestones"></ul>
+        <p id="ingredient-note"></p>
+        <p>Rewards celebrate — they never gate. Shops and levels open by finishing levels, never by star count, and nothing in this game is paywalled.</p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-continue">Continue</button>
+          <button type="button" class="btn secondary" id="btn-reset-progress">Reset all progress</button>
+        </div>
+        <p>Your progress is saved on this device, in this browser, so you can close the game and pick up where you left off. It is not sent anywhere.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="sound-heading">
+        <h2 id="sound-heading">Sound</h2>
+        <p>Soft, predictable sounds play alongside the text: a gentle pour when you pour, a crack when a wax seal breaks, and a quiet tinkle when a flask is completed. Sound is always extra — everything a sound tells you is also written on the page and announced in text, so nothing is ever carried by sound alone. Sounds only start after you first interact with the page.</p>
+        <div class="sound-controls">
+          <label for="sound-volume">Volume</label>
+          <input type="range" id="sound-volume" min="0" max="100" step="5" value="70" aria-describedby="sound-status" />
+          <button type="button" class="btn secondary" id="btn-sound-mute" aria-pressed="false">Mute sounds</button>
+        </div>
+        <p id="sound-status" role="status" aria-live="polite">Sounds are on. Volume: 70 percent.</p>
+        <p>Your volume and mute choices are saved on this device, in this browser, and changing them never resets your game progress.</p>
+      </section>
+
+      <section class="panel warning-panel" id="reset-panel" aria-labelledby="reset-heading" hidden>
+        <h2 id="reset-heading" tabindex="-1">Reset all progress?</h2>
+        <p>This clears every finished level, star, daily puzzle, streak, and endless record saved on this device, and locks the shops again. It cannot be undone.</p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-reset-confirm">Yes, reset everything</button>
+          <button type="button" class="btn secondary" id="btn-reset-cancel">Cancel — keep my progress</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="shops-heading">
+        <h2 id="shops-heading">Alchemy shops</h2>
+        <p>Sixteen levels across four shops. Finish a level to unlock the next one; finish the last level of a shop to open the next shop. Shops always open by finishing levels — never by star count. Each shop has its own feel and its own tricks, and a fifth potion, golden Citrine, joins the brews in the Moonlit Still. Each campaign level opens with a short story note from Master Maren — the story of how you inherited these shops — which you can read or skip straight past to the flasks.</p>
+        <div id="shops"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="daily-heading">
+        <h2 id="daily-heading">Today&rsquo;s daily puzzles</h2>
+        <p id="daily-date"></p>
+        <div class="mode-row">
+          <div>
+            <h3>Daily 1 — The Morning Brew</h3>
+            <p id="daily-0-status">Not finished yet today.</p>
+          </div>
+          <button type="button" class="btn" id="btn-daily-0">Play Daily 1</button>
+        </div>
+        <div class="mode-row">
+          <div>
+            <h3>Daily 2 — The Evening Distillation</h3>
+            <p id="daily-1-status">Not finished yet today.</p>
+          </div>
+          <button type="button" class="btn" id="btn-daily-1">Play Daily 2</button>
+        </div>
+        <p id="daily-streak-note"></p>
+        <p>Both puzzles are new every day and the same for everyone who plays that day. Finishing at least one daily puzzle on consecutive days builds your daily streak.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="endless-heading">
+        <h2 id="endless-heading">Endless mode</h2>
+        <p>Fresh brews, one after another, for as long as you want to keep pouring. They start gentle and slowly add clouded layers and crystallized anchors, and from brew 13 onward a fifth potion — golden Citrine — joins the brews. There is no last level — just see how far you get.</p>
+        <p id="endless-status"></p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-endless">Start endless</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="now-heading">
+        <h2 id="now-heading">Now playing</h2>
+        <p><strong id="puzzle-title"></strong></p>
+        <p class="level-desc" id="level-desc"></p>
+      </section>
+
+      <section class="panel story-panel" id="story-panel" aria-labelledby="story-heading" hidden>
+        <h2 id="story-heading" tabindex="-1">Story</h2>
+        <p class="story-text" id="story-text"></p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-story-start">Begin brewing</button>
+          <button type="button" class="btn secondary" id="btn-story-skip">Skip story — go to the flasks</button>
+        </div>
+      </section>
+
+      <div class="status-bar" role="region" aria-label="Game status">
+        <div class="stat"><span>Moves </span><strong id="stat-moves">0</strong></div>
+        <div class="stat"><span>Par (fewest possible) </span><strong id="stat-par">–</strong></div>
+        <div class="stat"><span>Stars </span><strong id="stat-stars">3 at par · 2 within a quarter more</strong></div>
+        <div class="stat"><span>Picked up </span><strong id="stat-hand">nothing</strong></div>
+      </div>
+
+      <section class="panel" aria-labelledby="counts-heading">
+        <h2 id="counts-heading">Potion counts</h2>
+        <p>How many layers of each potion you can see, out of the four each potion needs. Clouded layers are not counted until they are uncovered.</p>
+        <ul class="counts-list" id="counts-list"></ul>
+        <p id="counts-clouded"></p>
+      </section>
+
+      <section aria-labelledby="board-heading">
+        <h2 id="board-heading">The flasks</h2>
+        <p>Use the <kbd>arrow keys</kbd> to move between flasks, <kbd>Enter</kbd> or <kbd>Space</kbd> to pick up a flask and pour it into another, <kbd>H</kbd> to get a hint, <kbd>U</kbd> to undo, <kbd>R</kbd> to restart, and <kbd>Escape</kbd> to put a picked-up flask back down. Each flask lists its layers from top to bottom.</p>
+        <div class="board" id="board"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="panel-heading">
+        <h2 id="panel-heading">Pour preview and finder</h2>
+        <p id="panel-main">Pick up a flask to see where its top potion can go. Then move to another flask to preview the pour before you make it.</p>
+        <div id="panel-finder"></div>
+      </section>
+
+      <div class="controls">
+        <button type="button" class="btn" id="btn-hint">Get a hint (H)</button>
+        <button type="button" class="btn secondary" id="btn-undo">Undo (U)</button>
+        <button type="button" class="btn secondary" id="btn-restart">Restart level (R)</button>
+        <button type="button" class="btn secondary" id="btn-copy-log">Copy move log</button>
+        <button type="button" class="btn secondary" id="btn-board-focus">Go to text board</button>
+      </div>
+      <p id="copy-status" role="status" aria-live="polite"></p>
+      <p>Copy the move log at any point — mid-level or after you finish — and paste it into chat to talk through your moves. It includes the level and par, the starting board, every pour in order with what it uncovered and buried, any undos or restarts, your current board, and your moves versus par and stars.</p>
+
+      <section class="panel hint-panel" id="hint-panel" aria-labelledby="hint-heading" hidden>
+        <h2 id="hint-heading" tabindex="-1">Hint</h2>
+        <p id="hint-text"></p>
+        <div class="controls">
+          <button type="button" class="btn secondary" id="btn-hint-close">Close hint</button>
+        </div>
+      </section>
+
+      <section class="panel warning-panel" id="deadend-panel" aria-labelledby="deadend-heading" hidden>
+        <h2 id="deadend-heading" tabindex="-1">Dead-end warning</h2>
+        <p id="deadend-text"></p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-deadend-pour">Pour anyway</button>
+          <button type="button" class="btn secondary" id="btn-deadend-cancel">Cancel this pour</button>
+        </div>
+      </section>
+
+      <section class="panel stuck-panel" id="stuck-panel" aria-labelledby="stuck-heading" hidden>
+        <h2 id="stuck-heading" tabindex="-1">You are stuck</h2>
+        <p id="stuck-text"></p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-stuck-undo-good">Undo to last good position</button>
+          <button type="button" class="btn secondary" id="btn-stuck-undo-one">Undo one move</button>
+          <button type="button" class="btn secondary" id="btn-stuck-dismiss">Keep playing from here</button>
+        </div>
+      </section>
+
+      <section class="panel" id="log-fallback" aria-labelledby="log-fallback-heading" hidden>
+        <h2 id="log-fallback-heading">Your move log</h2>
+        <p>Automatic copying did not work in this browser. The log is in the text box below — select all of it and copy it manually, then paste it into chat.</p>
+        <label for="log-text">Move log text</label>
+        <textarea id="log-text" readonly rows="14" style="width:100%; font: inherit; margin-top: 0.4rem;"></textarea>
+      </section>
+
+      <section class="panel" aria-labelledby="textboard-heading">
+        <h2 id="textboard-heading" tabindex="-1">Text board</h2>
+        <p>Every flask and its contents, top to bottom. This list updates after every pour.</p>
+        <ol class="text-board" id="text-board"></ol>
+      </section>
+
+      <section class="panel completion" id="completion" aria-labelledby="completion-heading" hidden>
+        <h2 id="completion-heading" tabindex="-1">Level complete</h2>
+        <p class="stars" id="completion-stars" aria-hidden="true"></p>
+        <p id="completion-text"></p>
+        <p id="completion-note"></p>
+        <div class="controls">
+          <button type="button" class="btn" id="btn-next">Next level</button>
+          <button type="button" class="btn secondary" id="btn-again">Play this level again</button>
+          <button type="button" class="btn secondary" id="btn-watch-solver">Watch the solver&rsquo;s solution</button>
+          <button type="button" class="btn secondary" id="btn-copy-log-complete">Copy move log</button>
+        </div>
+        <p>Watch the solver plays back a shortest solution for this level from the starting board, one pour at a time, so you can compare it with the line you took and see what you could have done differently.</p>
+      </section>
+
+      <section class="panel solver-panel" id="solver-panel" aria-labelledby="solver-heading" hidden>
+        <h2 id="solver-heading" tabindex="-1">Watch the solver</h2>
+        <p id="solver-summary"></p>
+        <p class="solver-step" id="solver-step-text" role="status" aria-live="polite"></p>
+        <ol class="solver-board-list" id="solver-board-list"></ol>
+        <div class="controls">
+          <button type="button" class="btn secondary" id="btn-solver-prev">Previous step</button>
+          <button type="button" class="btn" id="btn-solver-next">Next step</button>
+          <button type="button" class="btn secondary" id="btn-solver-play">Play</button>
+          <button type="button" class="btn secondary" id="btn-solver-restart-playback">Back to start</button>
+          <button type="button" class="btn secondary" id="btn-solver-close">Close</button>
+        </div>
+        <p>Your own game above is untouched while you watch. Step through at your own pace, or press Play and the solver will advance one pour at a time until the level is finished; press Pause to stop it.</p>
+      </section>
+
+      <details class="help">
+        <summary>How to play and full rules</summary>
+        <h3>The goal</h3>
+        <p>Each flask holds up to four layers. A flask is complete when all four layers are the same potion. Finish every potion to complete the level.</p>
+        <h3>Pouring</h3>
+        <ul>
+          <li>Pick up a flask, then choose where to pour. You can only pour onto the same potion, or into an empty flask.</li>
+          <li>One pour moves the whole top run — every touching layer of the top potion — or as much of it as fits in the flask you pour into.</li>
+          <li>A completed flask is finished and cannot be poured into or out of.</li>
+        </ul>
+        <h3>Special layers and flasks</h3>
+        <ul>
+          <li><strong>Crystallized:</strong> a layer that has turned to crystal at the bottom of a flask. It can never be poured, and it anchors its flask — build the rest of its potion on top of it to complete that flask.</li>
+          <li><strong>Clouded:</strong> a layer hidden inside a cloudy flask. You cannot see which potion it is until you pour away everything above it. The moment it is uncovered, the game names it.</li>
+          <li><strong>Wax-sealed:</strong> a flask sealed shut with wax. It cannot be used until you complete the flask named on its seal; then the wax breaks and it opens for the rest of the level. A wax-sealed flask always has potions inside — three layers in the vault levels — so opening one never reveals an empty flask, and you will need what is inside to finish the level.</li>
+        </ul>
+        <h3>Shops, dailies, endless, and saving</h3>
+        <ul>
+          <li><strong>Alchemy shops:</strong> sixteen levels in four shops — the Copper Kettle, the Verdant Greenhouse, the Moonlit Still, and the Ember Vault. Finish a level to unlock the next; finish a shop&rsquo;s last level to open the next shop.</li>
+          <li><strong>Story mode — The Inheritor:</strong> you were Master Maren&rsquo;s apprentice, and the four shops are yours now. Before each of the sixteen campaign levels, a short story panel headed &ldquo;Story&rdquo; shows one of Maren&rsquo;s notes for that level. Read it, or press &ldquo;Skip story — go to the flasks&rdquo; (or &ldquo;Begin brewing&rdquo;) to go straight to the puzzle — the story never blocks play, and restarting a level does not show it again. The daily puzzles and endless mode have no story; the story lives in the campaign only.</li>
+          <li><strong>Daily puzzles:</strong> two new puzzles every day, the Morning Brew and the Evening Distillation, the same for everyone that day. Finishing at least one daily on consecutive days builds your daily streak; missing a day starts the streak over.</li>
+          <li><strong>Endless mode:</strong> fresh generated brews one after another, slowly getting harder, with no final level. Your best endless brew is remembered.</li>
+          <li><strong>Saved progress:</strong> finished levels, stars from every mode, daily puzzles, your streak, and your endless best are saved on this device in this browser and restored when you come back. Use Reset all progress in Your progress to clear the save and start over.</li>
+        </ul>
+        <h3>Par and stars</h3>
+        <ul>
+          <li>Par is the fewest moves this puzzle can be solved in, worked out by the game's solver and shown before you start.</li>
+          <li>Finish in par for 3 stars, within a quarter more than par for 2 stars, and in any number of moves for 1 star.</li>
+          <li><strong>Total stars:</strong> Your progress at the top shows your total stars across all modes, with a breakdown underneath it — campaign stars out of 48, daily stars added up across every day you have played, and endless stars added up across every brew. Your best stars for each level, each daily puzzle, and each endless brew are what count, so replaying the same puzzle only helps if you earn more stars than before.</li>
+          <li><strong>Titles:</strong> your total stars earn you alchemist titles, shown in Your progress — Apprentice at 10 stars, Journeyman at 25, Master Alchemist at 48 (every campaign star there is), then Grand Alchemist at 70, Arch-Alchemist at 100, and Keeper of the Flame at 150 for daily and endless players. Each title carries a line about that stage of an alchemist&rsquo;s life, shown with the title ladder in Your progress; your current title&rsquo;s line is shown under your title there, and when a win earns you a new title the completion panel quotes its line. Titles are pure celebration: they never lock or unlock a shop, level, potion, or feature, and nothing is paywalled. When a win earns you a new title, the completion panel says so.</li>
+          <li><strong>Citrine, the fifth potion:</strong> golden Citrine first appears in the Moonlit Still, the third shop, where five potions share seven flasks — more to sort, so those levels play harder in a natural way. It also joins endless brews from brew 13 onward. Like everything else in the game, it arrives by playing and finishing, never by star count: shops unlock by finishing levels, and stars unlock the extras — titles and discoveries — that celebrate how far you have come.</li>
+        </ul>
+        <h3>Keyboard</h3>
+        <ul>
+          <li><kbd>Arrow keys</kbd> move between flasks. <kbd>Home</kbd> and <kbd>End</kbd> jump to the first and last flask.</li>
+          <li><kbd>Enter</kbd> or <kbd>Space</kbd> picks up the flask you are on, then pours into the next flask you choose.</li>
+          <li><kbd>U</kbd> undoes the last pour (unlimited). <kbd>R</kbd> restarts the level. <kbd>H</kbd> asks for a hint. <kbd>Escape</kbd> puts a picked-up flask back down.</li>
+        </ul>
+        <h3>Sound</h3>
+        <ul>
+          <li><strong>Optional sounds:</strong> a soft pour plays when you pour, a muted crack when a wax seal breaks, and a quiet tinkle when a flask is completed. The sounds are synthesized in your browser, kept low, and only ever play in response to your own moves — never on a timer and never as a surprise.</li>
+          <li><strong>Volume and mute:</strong> the Sound panel near the top of the page has a volume slider and a Mute sounds button. Moving the slider plays a short pour so you can hear the new level. Your choices are saved on this device and are kept separate from your game progress, so resetting progress does not change them.</li>
+          <li><strong>Never the only signal:</strong> sound is always extra. Every pour, seal break, and completed flask is also written on the page and announced in text, so the game is fully playable with sound muted or off.</li>
+        </ul>
+        <h3>Help built into the board</h3>
+        <ul>
+          <li><strong>Pour preview:</strong> with a flask picked up, moving to another flask tells you exactly what the pour would move, what it would uncover in the flask you pour from, and what it would bury in the flask you pour into.</li>
+          <li><strong>Pour finder:</strong> when you pick up a flask, every flask it can legally pour into is listed for you.</li>
+          <li><strong>Potion counts:</strong> how many layers of each potion are visible, out of the four needed.</li>
+          <li><strong>Copy move log:</strong> the Copy move log button copies a plain-text log — level and par, the starting board, every pour in order with what it uncovered and buried, any undos or restarts, your current board, and your moves versus par and stars. It works mid-level and after you finish, so you can paste it into chat and talk through what you could have done better.</li>
+          <li><strong>Hints that explain why:</strong> press <kbd>H</kbd> or the Get a hint button at any point. The solver works out a shortest finish from the position you are in and names the next pour, then explains why it helps — what it gathers together, what it uncovers, whether it frees or fills the empty flask, and what it sets up next. A hint never makes the move for you.</li>
+          <li><strong>Dead-end warning:</strong> with a flask picked up, the pour preview warns you when a pour would leave the level impossible to finish. If you try to make that pour anyway, the game stops and checks with you first: you can pour anyway or cancel and keep the flask picked up.</li>
+          <li><strong>Stuck detector:</strong> after every pour the solver checks whether the level can still be finished. If it cannot, a panel tells you so and offers to undo you back to the last position the solver could still finish from, so you do not have to guess how far back to go.</li>
+          <li><strong>Watch the solver:</strong> after you finish a level, Watch the solver&rsquo;s solution plays back a shortest solution from the starting board, one pour at a time with the board written out as text at every step. Step through it yourself or let it play, and compare it with your own line.</li>
+        </ul>
+      </details>
+
+      <section class="panel" aria-labelledby="support-heading">
+        <h2 id="support-heading">Support this game</h2>
+        <p>Flask &amp; Flame is free for everyone — no ads, no paywall. If you enjoy it and want to help keep it going, you can support the developer here. Donating is completely optional.</p>
+        <ul class="support-links">
+          <li><a href="https://ko-fi.com/rarebird15" target="_blank" rel="noopener noreferrer">Ko-fi — RareBird15</a></li>
+          <li><a href="https://github.com/sponsors/RareBird15" target="_blank" rel="noopener noreferrer">GitHub Sponsors — RareBird15</a></li>
+          <li><a href="https://gofund.me/ed28eefa0" target="_blank" rel="noopener noreferrer">GoFundMe</a></li>
+        </ul>
+      </section>
+
+      <footer>
+        <p>Flask &amp; Flame is free to play: no ads, no timers, no charges. Version 3: sixteen levels across four alchemy shops, two daily puzzles, a daily streak, endless mode, and progress saved on your device — plus crystallized and clouded layers, wax-sealed flasks in the Ember Vault, and solver help: hints that explain why, dead-end warnings, a stuck detector, and watch-the-solver after you finish. Star rewards: titles climb from New Brewer through Apprentice and Master Alchemist to Keeper of the Flame as your total stars grow — a celebration only, never a gate — and golden Citrine, a fifth potion, joins the brews in the Moonlit Still and in endless mode from brew 13. Story mode, The Inheritor: a short note from Master Maren opens each of the sixteen campaign levels, skippable straight to the flasks, and each title carries its own line about an alchemist&rsquo;s life; dailies and endless stay story-free. Sound: soft, optional sounds — a pour for every pour, a crack when a wax seal breaks, and a tinkle when a flask completes — with a volume slider and mute in the Sound panel, and every sound always matched by text.</p>
+      </footer>
+
+      <div class="sr-only" id="announcer" role="status" aria-live="polite"></div>
+    </main>
+    <script>
+      "use strict";
+      var CAP = 4;
+
+      var POTIONS = {
+        ember:    { name: "Ember",    color: "#bc3f0e" },
+        verdant:  { name: "Verdant",  color: "#25702c" },
+        azure:    { name: "Azure",    color: "#1e50c8" },
+        amethyst: { name: "Amethyst", color: "#7b2d8b" },
+        citrine:  { name: "Citrine",  color: "#9c6d00" }
+      };
+      var E = "ember", V = "verdant", A = "azure", M = "amethyst", C = "citrine";
+
+      function layer(potion, opts) {
+        opts = opts || {};
+        return {
+          p: potion,
+          clouded: !!opts.clouded,
+          crystal: !!opts.crystal,
+          revealed: !opts.clouded
+        };
+      }
+      function cl(p) { return layer(p, { clouded: true }); }
+      function cr(p) { return layer(p, { crystal: true }); }
+
+      var SHOPS = [
+        { name: "The Copper Kettle", feel: "Copper pots, morning light, and warm herbs on every shelf. Gentle brews while you learn the craft — no tricks yet, just pouring, plus your first clouded layer at the end." },
+        { name: "The Verdant Greenhouse", feel: "A glass roof and green light, with rows of living herbs along the benches. Clouded layers hide among the leaves here, so you will often pour without knowing what is underneath." },
+        { name: "The Moonlit Still", feel: "A quiet shop that works by night, all silver stills and low lamplight. Potions crystallize in the cold here: a crystallized layer anchors its flask and can never move. Late in the shop a fifth potion appears — golden Citrine — so there is more to sort." },
+        { name: "The Ember Vault", feel: "Deep below the other shops, the vault keeps the sealed flasks. Every level here has a wax-sealed flask that only opens when you complete the flask named on its seal — and you always need what is inside." }
+      ];
+
+      // Flasks are written bottom layer first, top layer last.
+      // Every level's par below was verified with the game's own solver.
+      var LEVELS = [
+        { shop: 0, title: "First Brew", diff: "Easy", sealed: {},
+          desc: "Three potions and five flasks, with two flasks empty. A gentle first brew: no special layers, just pouring.",
+          flasks: [
+            [layer(E), layer(V), layer(E), layer(V)],
+            [layer(V), layer(A), layer(V), layer(A)],
+            [layer(A), layer(E), layer(A), layer(E)],
+            [], []
+          ] },
+        { shop: 0, title: "Copper Basics", diff: "Easy", sealed: {},
+          desc: "Three potions again, mixed a little deeper. Still two empty flasks to work with.",
+          flasks: [
+            [layer(V), layer(A), layer(E), layer(V)],
+            [layer(E), layer(V), layer(A), layer(E)],
+            [layer(A), layer(E), layer(V), layer(A)],
+            [], []
+          ] },
+        { shop: 0, title: "The Kettle Warms", diff: "Easy", sealed: {},
+          desc: "Amethyst joins the shelf: four potions and six flasks, with two empty. Every flask starts with one layer of each potion.",
+          flasks: [
+            [layer(E), layer(A), layer(V), layer(M)],
+            [layer(V), layer(M), layer(E), layer(A)],
+            [layer(A), layer(V), layer(M), layer(E)],
+            [layer(M), layer(E), layer(A), layer(V)],
+            [], []
+          ] },
+        { shop: 0, title: "First Cloud", diff: "Medium", sealed: {},
+          desc: "Four potions, and your first two clouded layers: you cannot see which potion they are until you pour away what is above them.",
+          flasks: [
+            [layer(E), layer(V), layer(M), layer(A)],
+            [layer(A), cl(E), layer(V), layer(M)],
+            [layer(V), layer(A), cl(M), layer(E)],
+            [layer(M), layer(A), layer(E), layer(V)],
+            [], []
+          ] },
+        { shop: 1, title: "Among the Leaves", diff: "Medium", sealed: {},
+          desc: "Welcome to the Greenhouse. Four potions and two clouded layers hidden among the leaves.",
+          flasks: [
+            [layer(M), cl(V), layer(E), layer(A)],
+            [layer(E), layer(A), layer(M), layer(V)],
+            [layer(V), cl(M), layer(A), layer(E)],
+            [layer(A), layer(E), layer(V), layer(M)],
+            [], []
+          ] },
+        { shop: 1, title: "Hidden in the Leaves", diff: "Medium", sealed: {},
+          desc: "Four potions and six flasks. Five layers are clouded: you cannot see which potion they are until you pour away what is above them.",
+          flasks: [
+            [layer(E), cl(A), layer(E), layer(M)],
+            [layer(V), cl(E), layer(V), layer(A)],
+            [cl(A), layer(M), cl(V), layer(E)],
+            [layer(M), cl(V), layer(A), layer(M)],
+            [], []
+          ] },
+        { shop: 1, title: "Greenhouse Depths", diff: "Medium", sealed: {},
+          desc: "Four potions with three clouded layers, buried a little deeper than before.",
+          flasks: [
+            [layer(E), layer(V), cl(A), layer(M)],
+            [layer(M), cl(A), layer(V), layer(E)],
+            [layer(V), layer(M), layer(E), layer(A)],
+            [layer(A), layer(E), cl(M), layer(V)],
+            [], []
+          ] },
+        { shop: 1, title: "The Glasshouse Test", diff: "Medium", sealed: {},
+          desc: "The Greenhouse's test: four potions, four clouded layers, and no flask starts with a matching pair on top.",
+          flasks: [
+            [layer(V), cl(M), layer(A), layer(E)],
+            [layer(E), layer(A), cl(M), layer(V)],
+            [layer(M), cl(V), layer(E), layer(A)],
+            [layer(A), cl(M), layer(V), layer(E)],
+            [], []
+          ] },
+        { shop: 2, title: "First Frost of Crystal", diff: "Hard", sealed: {},
+          desc: "The Moonlit Still works cold, and potions crystallize here. Flask 1 is anchored by a crystallized Ember layer that can never move — build the rest of the Ember on top of it. One layer is clouded.",
+          flasks: [
+            [cr(E), layer(V), layer(A), layer(V)],
+            [layer(V), layer(E), layer(M), layer(A)],
+            [layer(A), cl(M), layer(V), layer(E)],
+            [layer(M), layer(A), layer(E), layer(M)],
+            [], []
+          ] },
+        { shop: 2, title: "Verdant Anchor", diff: "Hard", sealed: {},
+          desc: "This time Flask 1 is anchored by crystallized Verdant. One layer is clouded.",
+          flasks: [
+            [cr(V), layer(E), layer(A), layer(M)],
+            [layer(E), cl(M), layer(V), layer(A)],
+            [layer(A), layer(V), layer(M), layer(E)],
+            [layer(M), layer(A), layer(E), layer(V)],
+            [], []
+          ] },
+        { shop: 2, title: "Citrine in the Cold", diff: "Hard", sealed: {},
+          desc: "A fifth potion joins the shelf: golden Citrine, with four layers of it mixed among the others, so five potions share seven flasks and there is more to sort. Flask 1 is anchored by crystallized Ember, and one layer is clouded.",
+          flasks: [
+            [cr(E), layer(V), layer(A), layer(M)],
+            [layer(V), layer(A), layer(M), layer(C)],
+            [layer(A), layer(M), cl(C), layer(E)],
+            [layer(M), layer(C), layer(E), layer(V)],
+            [layer(C), layer(E), layer(V), layer(A)],
+            [], []
+          ] },
+        { shop: 2, title: "The Still at Midnight", diff: "Hard", sealed: {},
+          desc: "The Still's hardest night: five potions, and Flask 1 is anchored by crystallized Citrine — the new golden potion, set in crystal so it can never move. Four layers are clouded.",
+          flasks: [
+            [cr(C), layer(E), layer(V), layer(A)],
+            [layer(E), cl(V), layer(A), layer(M)],
+            [layer(M), layer(C), cl(E), layer(V)],
+            [layer(V), layer(A), cl(M), layer(C)],
+            [layer(A), cl(M), layer(C), layer(E)],
+            [], []
+          ] },
+        { shop: 3, title: "The First Seal", diff: "Hard", sealed: { 5: 0 },
+          desc: "Welcome to the Ember Vault. Flask 1 is anchored by crystallized Ember, and Flask 6 is wax-sealed — it holds Azure, a clouded layer, and Verdant, including layers you need. It opens when you complete Flask 1. Only one flask starts empty.",
+          flasks: [
+            [cr(E), layer(M), layer(E), layer(V)],
+            [layer(E), layer(E), layer(V)],
+            [layer(M), cl(A), layer(V)],
+            [layer(M), layer(A), layer(A)],
+            [],
+            [layer(A), cl(M), layer(V)]
+          ] },
+        { shop: 3, title: "The Verdant Seal", diff: "Hard", sealed: { 5: 0 },
+          desc: "Flask 1 is anchored by crystallized Verdant, and Flask 6 is wax-sealed with Ember, a clouded layer, and Azure inside. It opens when you complete Flask 1.",
+          flasks: [
+            [cr(V), layer(E), layer(A), layer(V)],
+            [layer(A), cl(M), layer(V)],
+            [layer(E), layer(A), layer(M)],
+            [layer(V), layer(E), layer(M)],
+            [],
+            [layer(E), cl(M), layer(A)]
+          ] },
+        { shop: 3, title: "The Azure Seal", diff: "Hard", sealed: { 5: 0 },
+          desc: "Flask 1 is anchored by crystallized Azure, and Flask 6 is wax-sealed with Verdant, a clouded layer, and Amethyst inside. It opens when you complete Flask 1. Watch Flask 3: three Amethyst layers are already together there.",
+          flasks: [
+            [cr(A), layer(E), layer(V), layer(E)],
+            [layer(A), layer(V), layer(E)],
+            [layer(M), layer(M), layer(M)],
+            [layer(A), cl(A), layer(V)],
+            [],
+            [layer(V), cl(E), layer(M)]
+          ] },
+        { shop: 3, title: "The Vault's Heart", diff: "Hard", sealed: { 5: 0 },
+          desc: "The deepest flask in the vault. Flask 1 is anchored by a crystallized Ember layer, three layers are clouded, and Flask 6 is wax-sealed — inside are Azure, a clouded layer, and Amethyst, including the fourth layer of every potion except Ember, so you cannot finish until it opens. It opens when you complete Flask 1.",
+          flasks: [
+            [cr(E), layer(V), layer(A), layer(V)],
+            [layer(V), cl(E), layer(M)],
+            [cl(A), layer(M), layer(E)],
+            [layer(M), layer(A), layer(E)],
+            [],
+            [layer(A), cl(V), layer(M)]
+          ] }
+      ];
+      // Story mode — The Inheritor. One short intro per campaign level, shown
+      // before the puzzle with a clear heading and a skip button. Dailies and
+      // endless have no story. Text approved by Lanie, Dec 9, 2026.
+      var LEVEL_STORIES = [
+        "Master Maren's first note is tucked under the kettle's lid. \u201CStart with what you have. A kettle, a flame, and patience. The rest you will learn.\u201D",
+        "The second note is shorter. \u201CYou will spill things. You will mix the wrong flasks. Clean it up and start again. That is the whole lesson.\u201D",
+        "Maren kept a list of every potion she ever ruined, and what each one taught her. \u201CKeep your own list,\u201D the note says. \u201CIt will be longer than mine, and that is fine.\u201D",
+        "\u201CYou can brew the basics now without thinking,\u201D Maren wrote. \u201CThat is when the real learning starts. Go and see what grows.\u201D",
+        "The greenhouse smells of rain and green things. A note is tied to the door with twine. \u201CEverything here is alive, even the mistakes. Tend them and they will teach you.\u201D",
+        "Maren's greenhouse notes are mostly about waiting. \u201CThe plants do not hurry, and neither should you. Watch. Water. Wait.\u201D",
+        "One of Maren's seedlings grew through the floorboards and into the cellar. The note beside it says, \u201CI never did pull it out. Some things grow where they please. Let them.\u201D",
+        "\u201CYou have learned to grow things,\u201D Maren wrote. \u201CNow learn to catch them at the right moment. The still only works at night, and only if you are patient enough to wait for the moon.\u201D",
+        "The still is cold and quiet, and it only runs after dark. Maren's note is written in silver ink. \u201CThe still does its best work when the house is quiet. Come at night. Bring patience.\u201D",
+        "Maren measured everything twice, even the things she knew by heart. \u201CPrecision is kindness,\u201D the note says. \u201CA careful pour is a kindness to whoever drinks it.\u201D",
+        "A note in Maren's hand, cold as the still itself. \u201CThe gold only shows itself to those who wait for the cold. Do not rush it.\u201D",
+        "\u201CYou found the gold,\u201D Maren wrote. \u201CI knew you would. There is one place left now, and it is the hardest. The vault keeps the fire. Go gently.\u201D",
+        "The vault is warm even in winter, and the door is heavier than it looks. Maren's note is brief. \u201CThe fire here does not forgive rushing. Slow down. You are almost done.\u201D",
+        "The ember in the vault has burned for years without going out. \u201CI never let it die,\u201D Maren wrote. \u201CNot once. That is the whole job, in the end.\u201D",
+        "\u201COne more after this,\u201D Maren wrote. \u201CThen the last. I wish I could be there to see it. I think you will do it beautifully.\u201D",
+        "The last note. Maren's handwriting is shaky here. \u201CYou were ready before you knew it. The vault is yours now. Keep the flame.\u201D"
+      ];
+      LEVELS.forEach(function (lv, i) {
+        lv.id = "level-" + (i + 1);
+        lv.name = "Level " + (i + 1);
+        lv.displayName = "Level " + (i + 1) + " — " + lv.title;
+        lv.story = LEVEL_STORIES[i] || "";
+      });
+
+      /* ---------- Solver: breadth-first search for the true fewest moves (par). ---------- */
+      function solverTopRun(flask, crystalBottom) {
+        if (!flask.length) return null;
+        if (crystalBottom && flask.length === 1) return null;
+        var p = flask[flask.length - 1], count = 0, i;
+        for (i = flask.length - 1; i >= 0; i--) {
+          if (flask[i] !== p) break;
+          if (crystalBottom && i === 0) break;
+          count++;
+        }
+        return count ? { potion: p, count: count } : null;
+      }
+      function solverComplete(f) { return f.length === CAP && f.every(function (x) { return x === f[0]; }); }
+      function solverWon(b) { return b.every(function (f) { return !f.length || solverComplete(f); }); }
+      function solvePar(level) {
+        var board0 = level.flasks.map(function (f) { return f.map(function (l) { return l.p; }); });
+        var crystal = {}, i;
+        level.flasks.forEach(function (f, fi) { if (f.some(function (l) { return l.crystal; })) crystal[fi] = true; });
+        var sealed = level.sealed || {};
+        var positional = Object.keys(crystal).length > 0 || Object.keys(sealed).length > 0;
+        function key(b, u) {
+          var parts = b.map(function (f) { return f.join(","); });
+          if (!positional) parts = parts.slice().sort();
+          return parts.join("|") + "#" + u.join("");
+        }
+        function locked(idx, u) { return (idx in sealed) && !u[idx]; }
+        var startU = board0.map(function (_, idx) { return !(idx in sealed); });
+        if (solverWon(board0)) return 0;
+        var visited = {};
+        visited[key(board0, startU)] = true;
+        var queue = [{ b: board0, u: startU, d: 0 }], head = 0, explored = 0;
+        while (head < queue.length) {
+          var cur = queue[head++]; explored++;
+          if (explored > 4000000) return null;
+          var b = cur.b, u = cur.u, d = cur.d, emptyTried = false;
+          for (var s = 0; s < b.length; s++) {
+            if (locked(s, u) || !b[s].length || solverComplete(b[s])) continue;
+            var run = solverTopRun(b[s], !!crystal[s]);
+            if (!run) continue;
+            for (var t = 0; t < b.length; t++) {
+              if (t === s || locked(t, u) || solverComplete(b[t]) || b[t].length >= CAP) continue;
+              if (b[t].length) { if (b[t][b[t].length - 1] !== run.potion) continue; }
+              else {
+                if (emptyTried) continue;
+                emptyTried = true;
+                if (run.count === b[s].length) continue;
+              }
+              var mv = Math.min(run.count, CAP - b[t].length);
+              var nb = b.map(function (f) { return f.slice(); });
+              for (i = 0; i < mv; i++) nb[t].push(nb[s].pop());
+              var nu = u.slice();
+              for (var si in sealed) if (!nu[si] && solverComplete(nb[sealed[si]])) nu[si] = true;
+              if (solverWon(nb)) return d + 1;
+              var k = key(nb, nu);
+              if (!visited[k]) { visited[k] = true; queue.push({ b: nb, u: nu, d: d + 1 }); }
+            }
+          }
+        }
+        return null;
+      }
+      function solveSolution(b0, u0, crystal, sealed) {
+        crystal = crystal || {}; sealed = sealed || {};
+        function key(b, u) { return b.map(function (f) { return f.join(","); }).join("|") + "#" + u.join(""); }
+        function locked(idx, u) { return (idx in sealed) && !u[idx]; }
+        if (solverWon(b0)) return { distance: 0, path: [] };
+        var nodes = [{ b: b0, u: u0, parent: -1, move: null }];
+        var visited = {};
+        visited[key(b0, u0)] = 0;
+        var head = 0, explored = 0;
+        while (head < nodes.length) {
+          var curIdx = head++;
+          var cur = nodes[curIdx];
+          explored++;
+          if (explored > 4000000) return null;
+          var b = cur.b, u = cur.u, emptyTried = false;
+          for (var s = 0; s < b.length; s++) {
+            if (locked(s, u) || !b[s].length || solverComplete(b[s])) continue;
+            var run = solverTopRun(b[s], !!crystal[s]);
+            if (!run) continue;
+            for (var t = 0; t < b.length; t++) {
+              if (t === s || locked(t, u) || solverComplete(b[t]) || b[t].length >= CAP) continue;
+              if (b[t].length) { if (b[t][b[t].length - 1] !== run.potion) continue; }
+              else {
+                if (emptyTried) continue;
+                emptyTried = true;
+                if (run.count === b[s].length) continue;
+              }
+              var mv = Math.min(run.count, CAP - b[t].length);
+              var nb = b.map(function (f) { return f.slice(); });
+              for (var i = 0; i < mv; i++) nb[t].push(nb[s].pop());
+              var nu = u.slice();
+              for (var si in sealed) if (!nu[si] && solverComplete(nb[sealed[si]])) nu[si] = true;
+              var k = key(nb, nu);
+              if (k in visited) continue;
+              var node = { b: nb, u: nu, parent: curIdx, move: { s: s, t: t, move: mv, potion: run.potion, count: run.count } };
+              visited[k] = nodes.length;
+              nodes.push(node);
+              if (solverWon(nb)) {
+                var path = [], n = node;
+                while (n && n.move) { path.unshift(n.move); n = nodes[n.parent]; }
+                return { distance: path.length, path: path };
+              }
+            }
+          }
+        }
+        return null;
+      }
+      function solverContextFor(puzzle) {
+        var crystal = {};
+        puzzle.flasks.forEach(function (f, fi) { if (f.some(function (l) { return l.crystal; })) crystal[fi] = true; });
+        return { crystal: crystal, sealed: puzzle.sealed || {} };
+      }
+      function solverArraysForGameBoard(board, puzzle) {
+        var ctx = solverContextFor(puzzle);
+        var b = board.map(function (f) { return f.layers.map(function (l) { return l.p; }); });
+        var u = board.map(function (f, idx) { return (idx in ctx.sealed) ? !!f.unsealed : true; });
+        return { b: b, u: u, crystal: ctx.crystal, sealed: ctx.sealed };
+      }
+      function finishPuzzle(puzzle) {
+        puzzle.par = solvePar(puzzle);
+        puzzle.twoStar = puzzle.par == null ? null : puzzle.par + Math.floor(puzzle.par / 4);
+        return puzzle;
+      }
+      LEVELS.forEach(finishPuzzle);
+
+      /* ---------- Puzzle generation for dailies and endless ----------
+         Boards are shuffled from full sets of potions, then checked with the
+         solver: a generated puzzle is only used if the solver finds a real
+         par in the wanted range, so every daily and endless brew is winnable. */
+      function hashString(str) {
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
+        return h >>> 0;
+      }
+      function mulberry32(seed) {
+        var a = seed >>> 0;
+        return function () {
+          a = (a + 0x6D2B79F5) >>> 0;
+          var t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function generatePuzzle(seed, opts) {
+        var potions = opts.potions, flaskCount = opts.flasks, cloudedCount = opts.clouded || 0;
+        for (var attempt = 0; attempt < 60; attempt++) {
+          var rng = mulberry32((seed + attempt * 7919) >>> 0);
+          var pool = [];
+          potions.forEach(function (p) { for (var i = 0; i < CAP; i++) pool.push(p); });
+          for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+          var filled = flaskCount - 2, flasks = [], ok = true;
+          for (var f = 0; f < filled; f++) {
+            var slice = pool.slice(f * CAP, f * CAP + CAP);
+            if (slice.every(function (x) { return x === slice[0]; })) { ok = false; break; }
+            flasks.push(slice.map(function (p) { return layer(p); }));
+          }
+          if (!ok) continue;
+          flasks.push([], []);
+          // Clouded layers: never the top layer of a flask, so every flask can be picked up.
+          if (cloudedCount) {
+            var spots = [];
+            flasks.forEach(function (fl, fi) { for (var li = 0; li < fl.length - 1; li++) spots.push([fi, li]); });
+            for (var c = 0; c < cloudedCount && spots.length; c++) {
+              var pick = spots.splice(Math.floor(rng() * spots.length), 1)[0];
+              var old = flasks[pick[0]][pick[1]];
+              flasks[pick[0]][pick[1]] = layer(old.p, { clouded: true });
+            }
+          }
+          // Optional crystallized anchor: the bottom layer of the first flask.
+          if (opts.crystal && flasks[0].length) {
+            flasks[0][0] = layer(flasks[0][0].p, { crystal: true });
+          }
+          var puzzle = { flasks: flasks, sealed: {} };
+          var par = solvePar(puzzle);
+          if (par == null || par < opts.minPar || par > opts.maxPar) continue;
+          puzzle.par = par;
+          puzzle.twoStar = par + Math.floor(par / 4);
+          return puzzle;
+        }
+        return null;
+      }
+      function todayStr() {
+        var d = new Date();
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      }
+      function todayLabel() {
+        return new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      }
+      function dailyPuzzle(which) {
+        var dateStr = todayStr();
+        var gen;
+        if (which === 0) gen = generatePuzzle(hashString("flask-flame-daily-" + dateStr + "-morning"), { potions: [E, V, A], flasks: 5, clouded: 0, minPar: 6, maxPar: 16 });
+        else gen = generatePuzzle(hashString("flask-flame-daily-" + dateStr + "-evening"), { potions: [E, V, A, M], flasks: 6, clouded: 3, minPar: 8, maxPar: 20 });
+        if (!gen) return null;
+        gen.id = "daily-" + dateStr + "-" + which;
+        gen.kind = "daily";
+        gen.dailyWhich = which;
+        gen.dateStr = dateStr;
+        gen.name = which === 0 ? "Daily 1 — The Morning Brew" : "Daily 2 — The Evening Distillation";
+        gen.displayName = gen.name + " · " + todayLabel();
+        gen.diff = which === 0 ? "Daily · Easy" : "Daily · Medium";
+        gen.desc = which === 0
+          ? "Today's first daily puzzle: three potions, five flasks, two empty. A new Morning Brew is mixed every day."
+          : "Today's second daily puzzle: four potions, six flasks, and three clouded layers. A new Evening Distillation is mixed every day.";
+        return gen;
+      }
+      function endlessPuzzle(num) {
+        var tier;
+        if (num <= 2) tier = { potions: [E, V, A], flasks: 5, clouded: 0, crystal: false };
+        else if (num <= 5) tier = { potions: [E, V, A, M], flasks: 6, clouded: 2, crystal: false };
+        else if (num <= 9) tier = { potions: [E, V, A, M], flasks: 6, clouded: 4, crystal: false };
+        else if (num <= 12) tier = { potions: [E, V, A, M], flasks: 6, clouded: 4, crystal: num % 3 === 0 };
+        else tier = { potions: [E, V, A, M, C], flasks: 7, clouded: 4, crystal: num % 3 === 0 };
+        var gen = generatePuzzle(hashString("flask-flame-endless-" + (save ? save.endlessSeed : 1) + "-" + num), {
+          potions: tier.potions, flasks: tier.flasks, clouded: tier.clouded, crystal: tier.crystal,
+          minPar: 6 + Math.min(num, 8), maxPar: 22
+        });
+        if (!gen) return null;
+        gen.id = "endless-" + num;
+        gen.kind = "endless";
+        gen.endlessNum = num;
+        gen.name = "Endless Brew " + num;
+        gen.displayName = "Endless Brew " + num;
+        gen.diff = "Endless";
+        gen.desc = "Endless brew number " + num + ": " + tier.potions.length + " potions" +
+          (tier.potions.length === 5 ? ", including golden Citrine, the fifth potion" : "") +
+          (tier.clouded ? ", " + tier.clouded + " clouded layers" : "") +
+          (tier.crystal ? ", and a crystallized anchor in Flask 1 that can never move" : "") +
+          ". Finish it to move on to brew " + (num + 1) + ".";
+        return gen;
+      }
+
+      /* ---------- Saved progress (this device, this browser only) ---------- */
+      var SAVE_KEY = "flask-flame-save-v3";
+      function defaultSave() {
+        return {
+          completed: {},
+          daily: {},
+          streakCount: 0,
+          streakBest: 0,
+          lastDailyDate: null,
+          endlessBest: 0,
+          endlessNext: 1,
+          endlessStars: {},
+          endlessSeed: Math.floor(Math.random() * 1000000000) + 1,
+          lastKind: "campaign",
+          lastLevel: 0
+        };
+      }
+      var save = defaultSave();
+      function loadSave() {
+        try {
+          var raw = window.localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          var fresh = defaultSave();
+          for (var k in fresh) if (data && Object.prototype.hasOwnProperty.call(data, k)) fresh[k] = data[k];
+          save = fresh;
+        } catch (e) { /* storage unavailable: play without saving */ }
+      }
+      function persistSave() {
+        try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
+      }
+      function isLevelUnlocked(idx) {
+        if (idx <= 0) return true;
+        return !!save.completed[LEVELS[idx - 1].id];
+      }
+      function firstUnfinishedLevel() {
+        for (var i = 0; i < LEVELS.length; i++) if (!save.completed[LEVELS[i].id]) return i;
+        return LEVELS.length - 1;
+      }
+      function campaignStars() {
+        var total = 0;
+        LEVELS.forEach(function (lv) { var c = save.completed[lv.id]; if (c) total += c.stars || 0; });
+        return total;
+      }
+      function dailyStars() {
+        var total = 0;
+        if (save.daily) {
+          Object.keys(save.daily).forEach(function (k) { var r = save.daily[k]; if (r) total += r.stars || 0; });
+        }
+        return total;
+      }
+      function endlessStarsTotal() {
+        var total = 0;
+        if (save.endlessStars) {
+          Object.keys(save.endlessStars).forEach(function (k) { total += save.endlessStars[k] || 0; });
+        }
+        return total;
+      }
+      function totalStars() {
+        return campaignStars() + dailyStars() + endlessStarsTotal();
+      }
+      /* ---------- Star rewards: titles ----------
+         Titles are earned by total stars across all modes. They are a pure
+         celebration: no shop, level, potion, or feature is ever locked
+         behind a star count, and nothing is paywalled. Shops and levels
+         open by finishing levels, as always. */
+      var TITLES = [
+        { stars: 0, name: "New Brewer", flavor: "You have a kettle, a flame, and more questions than answers. That is exactly where every alchemist begins." },
+        { stars: 10, name: "Apprentice", flavor: "You are learning to see what the potions need before they tell you. Maren would be proud of how far you have come." },
+        { stars: 25, name: "Journeyman", flavor: "You can brew without the notes now, most days. The shops are starting to feel like yours." },
+        { stars: 48, name: "Master Alchemist", flavor: "Every shop, every brew, every lesson. You are a master now, and the flame is yours to keep." },
+        { stars: 70, name: "Grand Alchemist", flavor: "Other brewers come to you with questions now. You answer them the way Maren answered yours: patiently, and with a story." },
+        { stars: 100, name: "Arch-Alchemist", flavor: "Your name is known in every shop in the town. The work is not easier, but your hands know it now." },
+        { stars: 150, name: "Keeper of the Flame", flavor: "The flame has burned for years, through every brewer who tended it. Now it is yours to keep, and one day, to pass on." }
+      ];
+      function titleForStars(total) {
+        var cur = TITLES[0];
+        TITLES.forEach(function (t) { if (total >= t.stars) cur = t; });
+        return cur;
+      }
+      function nextTitleForStars(total) {
+        for (var i = 0; i < TITLES.length; i++) if (TITLES[i].stars > total) return TITLES[i];
+        return null;
+      }
+      function citrineDiscovered() {
+        return isLevelUnlocked(10) || save.endlessBest >= 13 || totalStars() >= 30;
+      }
+      function datePlusDays(dateStr, days) {
+        var parts = dateStr.split("-");
+        var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        d.setDate(d.getDate() + days);
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      }
+      // Records a finished puzzle; returns a short note about what changed.
+      function recordWin(stars) {
+        var pz = state.puzzle, notes = [];
+        var titleBefore = titleForStars(totalStars()).name;
+        if (pz.kind === "campaign") {
+          var prev = save.completed[pz.id];
+          save.completed[pz.id] = {
+            stars: Math.max(stars, prev ? prev.stars || 0 : 0),
+            bestMoves: prev ? Math.min(prev.bestMoves, state.moves) : state.moves
+          };
+          var idx = pz.levelIdx;
+          if (idx + 1 < LEVELS.length && !save.completed[LEVELS[idx + 1].id]) {
+            if (LEVELS[idx + 1].shop !== LEVELS[idx].shop) notes.push("New shop unlocked: " + SHOPS[LEVELS[idx + 1].shop].name + " is open. " + LEVELS[idx + 1].displayName + " is waiting there.");
+            else notes.push(LEVELS[idx + 1].displayName + " is now unlocked.");
+          } else if (idx === LEVELS.length - 1) {
+            notes.push("That was the last level in the Ember Vault — you have finished all sixteen levels. The daily puzzles and endless mode are still open whenever you want to keep brewing.");
+          }
+          save.lastKind = "campaign";
+          save.lastLevel = Math.min(idx + 1, LEVELS.length - 1);
+        } else if (pz.kind === "daily") {
+          var key = pz.dateStr + "-" + pz.dailyWhich;
+          var firstToday = !save.daily[key] && save.lastDailyDate !== pz.dateStr;
+          save.daily[key] = { stars: Math.max(stars, save.daily[key] ? save.daily[key].stars || 0 : 0), moves: state.moves };
+          notes.push("Daily stars: " + dailyStars() + " in total across all days. Total stars across all modes: " + totalStars() + ".");
+          if (save.lastDailyDate !== pz.dateStr) {
+            if (save.lastDailyDate === datePlusDays(pz.dateStr, -1)) save.streakCount += 1;
+            else save.streakCount = 1;
+            save.lastDailyDate = pz.dateStr;
+            save.streakBest = Math.max(save.streakBest, save.streakCount);
+            notes.push("Daily streak: " + save.streakCount + (save.streakCount === 1 ? " day" : " days") + (save.streakBest > save.streakCount ? " (your best is " + save.streakBest + ")" : "") + ". Come back tomorrow to keep it going.");
+          } else if (!firstToday) {
+            notes.push("Daily streak: " + save.streakCount + (save.streakCount === 1 ? " day" : " days") + ". Today's other daily puzzle is still there if you want it.");
+          }
+          save.lastKind = "daily";
+        } else if (pz.kind === "endless") {
+          if (!save.endlessStars) save.endlessStars = {};
+          save.endlessStars[pz.endlessNum] = Math.max(stars, save.endlessStars[pz.endlessNum] || 0);
+          if (pz.endlessNum > save.endlessBest) save.endlessBest = pz.endlessNum;
+          if (pz.endlessNum >= save.endlessNext) save.endlessNext = pz.endlessNum + 1;
+          notes.push("Endless stars: " + endlessStarsTotal() + " in total across all brews. Total stars across all modes: " + totalStars() + ". Endless best: brew " + save.endlessBest + ". Brew " + (pz.endlessNum + 1) + " is mixed and ready when you are.");
+          save.lastKind = "endless";
+        }
+        var titleAfter = titleForStars(totalStars());
+        if (titleAfter.name !== titleBefore) {
+          notes.push("New title earned: " + titleAfter.name + ". " + (titleAfter.flavor || "") + " Your title and the next milestone are shown in Your progress. Titles are a celebration — they never lock or unlock any shop, level, or potion.");
+        }
+        persistSave();
+        return notes.join(" ");
+      }
+
+      /* ---------- Game state ---------- */
+      var state = null;
+
+      function boardLines(board) {
+        return board.map(function (f, i) {
+          var parts = [];
+          var sealedLocked = f.sealedUntil !== null && !f.unsealed;
+          if (sealedLocked) parts.push("wax-sealed, opens when Flask " + (f.sealedUntil + 1) + " is complete");
+          if (!f.layers.length) parts.push("empty");
+          else {
+            var names = [];
+            for (var j = f.layers.length - 1; j >= 0; j--) names.push(layerLabel(f.layers[j]));
+            parts.push("top to bottom: " + names.join(", "));
+          }
+          if (f.layers.length && f.layers.length < CAP) parts.push((CAP - f.layers.length) + (CAP - f.layers.length === 1 ? " space" : " spaces") + " free");
+          if (isCompleteFlask(f)) parts.push("complete");
+          return flaskName(i) + ": " + parts.join(". ") + ".";
+        });
+      }
+      function campaignPuzzle(idx) {
+        var lv = LEVELS[idx];
+        return {
+          kind: "campaign", id: lv.id, levelIdx: idx,
+          name: lv.name, displayName: lv.displayName, diff: lv.diff, desc: lv.desc, story: lv.story,
+          flasks: lv.flasks, sealed: lv.sealed, par: lv.par, twoStar: lv.twoStar
+        };
+      }
+      function freshState(puzzle) {
+        var board = puzzle.flasks.map(function (f, fi) {
+          var sealedUntil = (puzzle.sealed && (fi in puzzle.sealed)) ? puzzle.sealed[fi] : null;
+          return {
+            layers: f.map(function (l) { return { p: l.p, clouded: l.clouded, crystal: l.crystal, revealed: l.revealed }; }),
+            sealedUntil: sealedUntil,
+            unsealed: sealedUntil === null
+          };
+        });
+        var st = {
+          puzzle: puzzle,
+          levelIdx: puzzle.kind === "campaign" ? puzzle.levelIdx : -1,
+          board: board,
+          startLines: boardLines(board),
+          startBoard: JSON.parse(JSON.stringify(board)),
+          logEvents: [],
+          pourStack: [],
+          moves: 0,
+          history: [],
+          selected: null,
+          focusIdx: 0,
+          won: false,
+          recorded: false,
+          lastGoodSnap: null,
+          lastGoodMoves: 0,
+          lastGoodHistoryLen: 0,
+          stuckDismissedAt: -1
+        };
+        st.lastGoodSnap = snapshot(st);
+        return st;
+      }
+      function snapshot(st) {
+        return JSON.stringify({ board: st.board, moves: st.moves, won: st.won });
+      }
+      function restore(st, snap) {
+        var data = JSON.parse(snap);
+        st.board = data.board; st.moves = data.moves; st.won = data.won; st.selected = null;
+      }
+
+      function flaskName(i) { return "Flask " + (i + 1); }
+      function isSealedLocked(st, i) { var f = st.board[i]; return f.sealedUntil !== null && !f.unsealed; }
+      function isCompleteFlask(f) {
+        return f.layers.length === CAP && f.layers.every(function (l) { return l.p === f.layers[0].p; });
+      }
+      function topRun(st, i) {
+        var f = st.board[i];
+        if (!f.layers.length) return null;
+        var top = f.layers[f.layers.length - 1];
+        if (!top.revealed) return null;
+        if (top.crystal) return null;
+        var count = 0;
+        for (var j = f.layers.length - 1; j >= 0; j--) {
+          var l = f.layers[j];
+          if (!l.revealed || l.p !== top.p) break;
+          if (l.crystal) break;
+          count++;
+        }
+        return count ? { potion: top.p, count: count } : null;
+      }
+      function canPour(st, s, d) {
+        if (s === d) return { ok: false, reason: "That is the flask you picked up. Choose a different flask to pour into, or activate it again to put it back down." };
+        var src = st.board[s], dst = st.board[d];
+        if (isSealedLocked(st, s)) return { ok: false, reason: flaskName(s) + " is wax-sealed and cannot be used yet." };
+        if (isSealedLocked(st, d)) return { ok: false, reason: flaskName(d) + " is wax-sealed. It opens when you complete " + flaskName(dst.sealedUntil) + "." };
+        if (isCompleteFlask(src)) return { ok: false, reason: flaskName(s) + " is complete and cannot be poured." };
+        if (isCompleteFlask(dst)) return { ok: false, reason: flaskName(d) + " is already complete." };
+        var run = topRun(st, s);
+        if (!run) {
+          if (!src.layers.length) return { ok: false, reason: flaskName(s) + " is empty, so there is nothing to pour." };
+          return { ok: false, reason: "The top of " + flaskName(s) + " is crystallized and cannot be poured." };
+        }
+        if (dst.layers.length >= CAP) return { ok: false, reason: flaskName(d) + " is full." };
+        if (dst.layers.length) {
+          var dtop = dst.layers[dst.layers.length - 1];
+          if (!dtop.revealed || dtop.p !== run.potion) {
+            return { ok: false, reason: "You can only pour " + POTIONS[run.potion].name + " onto the same potion or into an empty flask. The top of " + flaskName(d) + " is " + (dtop.revealed ? POTIONS[dtop.p].name : "clouded") + "." };
+          }
+        }
+        var move = Math.min(run.count, CAP - dst.layers.length);
+        return { ok: true, move: move, run: run };
+      }
+      function validDestinations(st, s) {
+        var out = [];
+        for (var d = 0; d < st.board.length; d++) {
+          if (d === s) continue;
+          var r = canPour(st, s, d);
+          if (r.ok) out.push({ idx: d, move: r.move, run: r.run });
+        }
+        return out;
+      }
+      function layerLabel(l) {
+        if (!l.revealed) return "Clouded (unknown potion)";
+        return POTIONS[l.p].name + (l.crystal ? ", crystallized" : "");
+      }
+      function describeFlask(st, i) {
+        var f = st.board[i], parts = [];
+        if (isSealedLocked(st, i)) parts.push("wax-sealed, opens when " + flaskName(f.sealedUntil) + " is complete");
+        if (!f.layers.length) parts.push("empty");
+        else {
+          var names = [];
+          for (var j = f.layers.length - 1; j >= 0; j--) names.push(layerLabel(f.layers[j]));
+          parts.push("top to bottom: " + names.join(", "));
+        }
+        if (f.layers.length && f.layers.length < CAP) parts.push((CAP - f.layers.length) + (CAP - f.layers.length === 1 ? " space" : " spaces") + " free");
+        if (isCompleteFlask(f)) parts.push("complete");
+        return flaskName(i) + " — " + parts.join(". ") + ".";
+      }
+      function previewText(st, s, d) {
+        var r = canPour(st, s, d);
+        var run = topRun(st, s);
+        if (!r.ok) return "Cannot pour " + flaskName(s) + " into " + flaskName(d) + ". " + r.reason;
+        var src = st.board[s], dst = st.board[d];
+        var txt = "Pouring " + flaskName(s) + " into " + flaskName(d) + " would move " + r.move + (r.move === 1 ? " layer" : " layers") + " of " + POTIONS[run.potion].name;
+        if (r.move < run.count) txt += " (only " + r.move + " of the " + run.count + " fit; the rest stay in " + flaskName(s) + ")";
+        txt += ". ";
+        var remaining = src.layers.length - r.move;
+        if (remaining === 0) txt += flaskName(s) + " would be left empty. ";
+        else {
+          var under = src.layers[remaining - 1];
+          if (!under.revealed) txt += "It would uncover a clouded layer in " + flaskName(s) + " — you will learn which potion it is when you pour. ";
+          else txt += "It would uncover " + POTIONS[under.p].name + " in " + flaskName(s) + ". ";
+        }
+        if (!dst.layers.length) txt += flaskName(d) + " is empty, so nothing would be buried.";
+        else {
+          var dtop = dst.layers[dst.layers.length - 1];
+          txt += "It would bury the " + POTIONS[dtop.p].name + " on top of " + flaskName(d) + ".";
+        }
+        return txt;
+      }
+      function checkWon(st) {
+        return st.board.every(function (f) { return !f.layers.length || isCompleteFlask(f); });
+      }
+      loadSave();
+    </script>
+    <script>
+      "use strict";
+      var el = function (id) { return document.getElementById(id); };
+      var boardEl = el("board"), announcer = el("announcer");
+
+      function announce(msg) {
+        announcer.textContent = "";
+        setTimeout(function () { announcer.textContent = msg; }, 30);
+      }
+
+      /* ---------- Sound ----------
+         Soft, predictable sounds synthesized with Web Audio — no audio
+         files, nothing loud or surprising: a gentle pour for every pour, a
+         muted crack when a wax seal breaks, and a quiet tinkle when a flask
+         completes. Sound is always extra: every event is also announced in
+         text. Volume and mute are saved on this device, separately from
+         game progress, so resetting progress never touches them. The
+         overall level is capped low, and sounds only ever play in response
+         to the player's own actions. */
+      var SOUND_KEY = "flask-flame-sound-v1";
+      var soundPrefs = { volume: 70, muted: false };
+      (function loadSoundPrefs() {
+        try {
+          var raw = window.localStorage.getItem(SOUND_KEY);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          if (data && typeof data.volume === "number") soundPrefs.volume = Math.max(0, Math.min(100, data.volume));
+          if (data && typeof data.muted === "boolean") soundPrefs.muted = data.muted;
+        } catch (e) { /* storage unavailable: use defaults */ }
+      })();
+      function persistSoundPrefs() {
+        try { window.localStorage.setItem(SOUND_KEY, JSON.stringify(soundPrefs)); } catch (e) { /* ignore */ }
+      }
+      var audioCtx = null, masterGain = null, noiseBuf = null;
+      function applySoundVolume() {
+        if (!masterGain || !audioCtx) return;
+        var v = soundPrefs.muted ? 0 : Math.pow(soundPrefs.volume / 100, 2) * 0.6;
+        masterGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.02);
+      }
+      function ensureAudio() {
+        if (soundPrefs.muted || soundPrefs.volume <= 0) return null;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.connect(audioCtx.destination);
+            applySoundVolume();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        } catch (e) { return null; }
+      }
+      function getNoiseBuffer(ctx) {
+        if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
+        var len = Math.floor(ctx.sampleRate);
+        noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        var data = noiseBuf.getChannelData(0);
+        for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        return noiseBuf;
+      }
+      function playPour(delay) {
+        var ctx = ensureAudio(); if (!ctx) return;
+        var t = ctx.currentTime + (delay || 0);
+        var dur = 0.5;
+        var src = ctx.createBufferSource(); src.buffer = getNoiseBuffer(ctx);
+        var filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 1.1;
+        filter.frequency.setValueAtTime(750, t);
+        filter.frequency.exponentialRampToValueAtTime(320, t + dur);
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.45, t + 0.09);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(filter); filter.connect(g); g.connect(masterGain);
+        src.start(t); src.stop(t + dur + 0.05);
+        var osc = ctx.createOscillator(); osc.type = "sine";
+        osc.frequency.setValueAtTime(300, t);
+        osc.frequency.exponentialRampToValueAtTime(170, t + 0.42);
+        var og = ctx.createGain();
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(0.09, t + 0.1);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+        osc.connect(og); og.connect(masterGain);
+        osc.start(t); osc.stop(t + 0.5);
+      }
+      function playSealBreak(delay) {
+        var ctx = ensureAudio(); if (!ctx) return;
+        var t0 = ctx.currentTime + (delay || 0);
+        [0, 0.1].forEach(function (off, idx) {
+          var t = t0 + off;
+          var src = ctx.createBufferSource(); src.buffer = getNoiseBuffer(ctx);
+          src.playbackRate.value = idx === 0 ? 1 : 0.8;
+          var filter = ctx.createBiquadFilter(); filter.type = "highpass"; filter.frequency.value = 900;
+          var g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(idx === 0 ? 0.3 : 0.18, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+          src.connect(filter); filter.connect(g); g.connect(masterGain);
+          src.start(t); src.stop(t + 0.2);
+        });
+        var osc = ctx.createOscillator(); osc.type = "sine";
+        osc.frequency.setValueAtTime(150, t0);
+        osc.frequency.exponentialRampToValueAtTime(80, t0 + 0.18);
+        var og = ctx.createGain();
+        og.gain.setValueAtTime(0.0001, t0);
+        og.gain.exponentialRampToValueAtTime(0.11, t0 + 0.015);
+        og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+        osc.connect(og); og.connect(masterGain);
+        osc.start(t0); osc.stop(t0 + 0.22);
+      }
+      function playTinkle(delay) {
+        var ctx = ensureAudio(); if (!ctx) return;
+        var t0 = ctx.currentTime + (delay || 0);
+        [1318.51, 1567.98, 2093.00].forEach(function (freq, idx) {
+          var t = t0 + idx * 0.09;
+          [1, 2].forEach(function (mult) {
+            var osc = ctx.createOscillator(); osc.type = "sine";
+            osc.frequency.value = freq * mult;
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(mult === 1 ? 0.15 : 0.045, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(t); osc.stop(t + 0.75);
+          });
+        });
+      }
+      function updateSoundUI() {
+        var slider = el("sound-volume");
+        if (slider) slider.value = String(soundPrefs.volume);
+        var muteBtn = el("btn-sound-mute");
+        if (muteBtn) {
+          muteBtn.setAttribute("aria-pressed", soundPrefs.muted ? "true" : "false");
+          muteBtn.textContent = soundPrefs.muted ? "Unmute sounds" : "Mute sounds";
+        }
+        var status = el("sound-status");
+        if (status) status.textContent = soundPrefs.muted ? "Sounds are muted." : "Sounds are on. Volume: " + soundPrefs.volume + " percent.";
+      }
+
+      /* ---------- Solver help ---------- */
+      var solverCache = {};
+      var pendingPour = null;
+      var solverPlayback = null;
+      var solverTimer = null;
+      var nextAction = null;
+
+      function solveCachedFromGameBoard(board, puzzle) {
+        var a = solverArraysForGameBoard(board, puzzle);
+        var key = puzzle.id + "|" + a.b.map(function (f) { return f.join(","); }).join("|") + "#" + a.u.join("");
+        if (Object.prototype.hasOwnProperty.call(solverCache, key)) return solverCache[key];
+        var result = solveSolution(a.b, a.u, a.crystal, a.sealed);
+        solverCache[key] = result;
+        return result;
+      }
+      function cloneGameBoard(board) {
+        return board.map(function (f) {
+          return {
+            layers: f.layers.map(function (l) { return { p: l.p, clouded: l.clouded, crystal: l.crystal, revealed: l.revealed }; }),
+            sealedUntil: f.sealedUntil,
+            unsealed: f.unsealed
+          };
+        });
+      }
+      function pourResultBoard(st, s, d, r) {
+        var board = cloneGameBoard(st.board);
+        var src = board[s], dst = board[d];
+        for (var k = 0; k < r.move; k++) dst.layers.push(src.layers.pop());
+        if (src.layers.length) {
+          var under = src.layers[src.layers.length - 1];
+          if (!under.revealed) under.revealed = true;
+        }
+        board.forEach(function (f) {
+          if (f.sealedUntil !== null && !f.unsealed && isCompleteFlask(board[f.sealedUntil])) f.unsealed = true;
+        });
+        return board;
+      }
+      function isPourDeadEnd(st, s, d, r) {
+        if (checkWon(st)) return false;
+        var current = solveCachedFromGameBoard(st.board, st.puzzle);
+        if (!current) return false;
+        var after = pourResultBoard(st, s, d, r);
+        if (after.every(function (f) { return !f.layers.length || isCompleteFlask(f); })) return false;
+        return solveCachedFromGameBoard(after, st.puzzle) === null;
+      }
+      function deadEndText(st, s, d, r) {
+        var run = r.run || topRun(st, s);
+        var src = st.board[s], dst = st.board[d];
+        var txt = "Dead end: pouring " + r.move + (r.move === 1 ? " layer" : " layers") + " of " + POTIONS[run.potion].name + " from " + flaskName(s) + " into " + flaskName(d) + " would leave this level impossible to finish. ";
+        var remaining = src.layers.length - r.move;
+        if (remaining === 0) txt += "It would empty " + flaskName(s) + ", and ";
+        else {
+          var under = src.layers[remaining - 1];
+          txt += "It would uncover " + (under.revealed ? POTIONS[under.p].name : "a clouded layer") + " in " + flaskName(s) + ", and ";
+        }
+        if (!dst.layers.length) txt += "the " + POTIONS[run.potion].name + " would be parked alone in the empty " + flaskName(d) + ", using up your free flask. ";
+        else txt += "it would bury the " + POTIONS[dst.layers[dst.layers.length - 1].p].name + " on top of " + flaskName(d) + ". ";
+        txt += "The solver checked every continuation from that position and none of them finishes the level — a potion you need would be stranded with nowhere left to gather. Your current position can still be finished, so this pour is the one that strands it.";
+        return txt;
+      }
+      function hideSolverHelpPanels() {
+        ["hint-panel", "deadend-panel", "stuck-panel"].forEach(function (id) { var p = el(id); if (p) p.hidden = true; });
+        pendingPour = null;
+      }
+      function explainHintMove(st, move, solution) {
+        var s = move.s, d = move.t;
+        var src = st.board[s], dst = st.board[d];
+        var potionName = POTIONS[move.potion].name;
+        var reasons = [];
+        var after = pourResultBoard(st, s, d, { move: move.move, run: { potion: move.potion, count: move.count } });
+        var completesDest = isCompleteFlask(after[d]);
+        if (completesDest) reasons.push("it completes " + flaskName(d) + " — four layers of " + potionName + " together, finished and out of the way");
+        else if (!dst.layers.length) {
+          if (move.count === src.layers.length && move.move === move.count) reasons.push("it gives " + potionName + " a gathering place in the empty " + flaskName(d) + " while you free the potions underneath it");
+          else reasons.push("it parks " + potionName + " in the empty " + flaskName(d) + ", the most flexible space on the board, so use it for the potion that can wait there and arrive together later");
+        } else {
+          reasons.push("it gathers " + potionName + " together, stacking it onto the " + potionName + " already on top of " + flaskName(d) + " instead of leaving it split across flasks");
+        }
+        var remaining = src.layers.length - move.move;
+        if (remaining === 0) {
+          if (!completesDest) reasons.push("it empties " + flaskName(s) + " completely, giving you a free flask to work with");
+        } else {
+          var under = src.layers[remaining - 1];
+          if (!under.revealed) reasons.push("it uncovers a clouded layer in " + flaskName(s) + ", so you will finally learn which potion has been hidden there");
+          else if (under.p !== move.potion) reasons.push("it uncovers " + POTIONS[under.p].name + " in " + flaskName(s) + ", which is buried there right now and cannot be reached until this " + potionName + " moves");
+          else reasons.push("there is more " + potionName + " underneath in " + flaskName(s) + ", so the flask stays useful");
+        }
+        after.forEach(function (f, fi) {
+          var before = st.board[fi];
+          if (f.sealedUntil !== null && !before.unsealed && f.unsealed) reasons.push("it breaks the wax seal on " + flaskName(fi) + ", opening the potions inside that you need to finish");
+        });
+        if (solution && solution.path && solution.path.length > 1) {
+          var next = solution.path[1];
+          reasons.push("it sets up the next pour in the line: " + POTIONS[next.potion].name + " from " + flaskName(next.s) + " into " + flaskName(next.t));
+        }
+        if (solution) reasons.push("from here the solver finishes in " + solution.distance + (solution.distance === 1 ? " move" : " moves") + ", which is the fewest possible from this position");
+        return reasons;
+      }
+      function showHint() {
+        if (!state || state.won) { announce("This level is already complete. Watch the solver to see a shortest solution."); return; }
+        hideSolverHelpPanels();
+        var solution = solveCachedFromGameBoard(state.board, state.puzzle);
+        var panel = el("hint-panel"), text = el("hint-text");
+        if (!solution) {
+          text.textContent = "No hint can finish from here, because this position is stuck: the solver finds no sequence of pours that completes the level. Undo to the last good position — the stuck panel can take you there — and ask for a hint again from there.";
+          panel.hidden = false;
+          showStuckPanel();
+          el("hint-heading").focus();
+          announce("No hint can finish from here. This position is stuck.");
+          return;
+        }
+        var move = solution.path[0];
+        if (!move) { text.textContent = "You are already finished."; panel.hidden = false; return; }
+        var reasons = explainHintMove(state, move, solution);
+        text.textContent = "Pour " + move.move + (move.move === 1 ? " layer" : " layers") + " of " + POTIONS[move.potion].name + " from " + flaskName(move.s) + " into " + flaskName(move.t) + ". Why: " + reasons.join("; ") + ". The hint does not make the move for you — pick up " + flaskName(move.s) + " and pour into " + flaskName(move.t) + " when you are ready.";
+        panel.hidden = false;
+        el("hint-heading").focus();
+        announce("Hint: pour " + POTIONS[move.potion].name + " from " + flaskName(move.s) + " into " + flaskName(move.t) + ". " + reasons.join("; ") + ".");
+      }
+      function showStuckPanel() {
+        var panel = el("stuck-panel");
+        if (!panel) return;
+        var good = state.lastGoodMoves != null ? state.lastGoodMoves : 0;
+        el("stuck-text").textContent = "The solver has checked this position and there is no sequence of pours that finishes the level from here. The last position that could still be finished was at " + good + (good === 1 ? " move" : " moves") + ". You can undo straight back to that position and try a different line from there, undo just one move, or keep playing from here to explore.";
+        panel.hidden = false;
+      }
+      function checkStuckAfterPour() {
+        if (state.won) { state.lastGoodSnap = snapshot(state); state.lastGoodMoves = state.moves; state.lastGoodHistoryLen = state.history.length; return false; }
+        var solution = solveCachedFromGameBoard(state.board, state.puzzle);
+        if (solution) {
+          state.lastGoodSnap = snapshot(state);
+          state.lastGoodMoves = state.moves;
+          state.lastGoodHistoryLen = state.history.length;
+          var sp = el("stuck-panel"); if (sp) sp.hidden = true;
+          return false;
+        }
+        if (state.stuckDismissedAt !== state.moves) showStuckPanel();
+        return true;
+      }
+      function undoToLastGood() {
+        if (!state.lastGoodSnap) { announce("There is no earlier good position recorded."); return; }
+        var target = state.lastGoodMoves;
+        if (state.moves === target) { announce("You are already at the last good position, at " + target + " moves."); var sp0 = el("stuck-panel"); if (sp0) sp0.hidden = true; return; }
+        var histLen = state.lastGoodHistoryLen || 0;
+        restore(state, state.lastGoodSnap);
+        state.history = state.history.slice(0, histLen);
+        if (state.pourStack) state.pourStack = state.pourStack.slice(0, Math.min(state.pourStack.length, target));
+        state.stuckDismissedAt = -1;
+        if (!state.logEvents) state.logEvents = [];
+        state.logEvents.push("Stuck recovery: Undid back to move " + target + ", the last position the solver could still finish from.");
+        hideSolverHelpPanels();
+        announce("Undid back to the last good position, at " + target + (target === 1 ? " move" : " moves") + ". This position can still be finished.");
+        renderAll();
+        refocusFlask(state.focusIdx);
+      }
+
+      /* ----- Watch the solver ----- */
+      function describePlaybackMove(beforeBoard, move, afterBoard) {
+        var src = beforeBoard[move.s];
+        var txt = "Poured " + move.move + (move.move === 1 ? " layer" : " layers") + " of " + POTIONS[move.potion].name + " from " + flaskName(move.s) + " into " + flaskName(move.t) + ".";
+        var afterSrc = afterBoard[move.s];
+        if (!afterSrc.layers.length) txt += " " + flaskName(move.s) + " was left empty.";
+        else {
+          var under = afterSrc.layers[afterSrc.layers.length - 1];
+          var beforeTopCount = src.layers.length;
+          var wasClouded = beforeTopCount - move.move - 1 >= 0 ? !beforeBoard[move.s].layers[beforeTopCount - move.move - 1].revealed : false;
+          if (wasClouded) txt += " Uncovered a clouded layer in " + flaskName(move.s) + ", revealed as " + POTIONS[under.p].name + ".";
+          else txt += " Uncovered " + POTIONS[under.p].name + " in " + flaskName(move.s) + ".";
+        }
+        if (isCompleteFlask(afterBoard[move.t])) txt += " " + flaskName(move.t) + " is complete: four layers of " + POTIONS[move.potion].name + ".";
+        afterBoard.forEach(function (f, fi) {
+          if (f.sealedUntil !== null && !beforeBoard[fi].unsealed && f.unsealed) txt += " The wax seal on " + flaskName(fi) + " breaks and it opens.";
+        });
+        return txt;
+      }
+      function stopSolverPlayback() {
+        if (solverTimer) { clearInterval(solverTimer); solverTimer = null; }
+        var playBtn = el("btn-solver-play");
+        if (playBtn) playBtn.textContent = "Play";
+      }
+      function renderSolverPlayback() {
+        if (!solverPlayback) return;
+        var pb = solverPlayback;
+        var board = pb.boards[pb.index];
+        el("solver-summary").textContent = "A shortest solution for " + state.puzzle.displayName + " takes " + pb.moves.length + (pb.moves.length === 1 ? " pour" : " pours") + " (par " + state.puzzle.par + "). You finished in " + pb.playerMoves + (pb.playerMoves === 1 ? " move" : " moves") + ". Compare the two lines step by step.";
+        var stepText;
+        if (pb.index === 0) stepText = "Start: the starting board, before any pour.";
+        else stepText = "Step " + pb.index + " of " + pb.moves.length + ": " + pb.descriptions[pb.index - 1];
+        if (pb.index === pb.moves.length && pb.moves.length) stepText += " Level complete — that is the solver's line, in full.";
+        el("solver-step-text").textContent = stepText;
+        var list = el("solver-board-list");
+        list.innerHTML = "";
+        boardLines(board).forEach(function (line) {
+          var li = document.createElement("li");
+          li.textContent = line;
+          list.appendChild(li);
+        });
+        el("btn-solver-prev").disabled = pb.index === 0;
+        el("btn-solver-next").disabled = pb.index >= pb.moves.length;
+        if (pb.index >= pb.moves.length) stopSolverPlayback();
+      }
+      function openSolverPlayback() {
+        stopSolverPlayback();
+        var startBoard = cloneGameBoard(state.startBoard);
+        var solution = solveCachedFromGameBoard(startBoard, state.puzzle);
+        var panel = el("solver-panel");
+        if (!solution) {
+          el("solver-summary").textContent = "The solver could not find a solution for this level.";
+          el("solver-step-text").textContent = "";
+          el("solver-board-list").innerHTML = "";
+          panel.hidden = false;
+          el("solver-heading").focus();
+          return;
+        }
+        var boards = [startBoard], descriptions = [];
+        var cur = startBoard;
+        solution.path.forEach(function (move) {
+          var r = { move: move.move, run: { potion: move.potion, count: move.count } };
+          var next = pourResultBoard({ board: cur, puzzle: state.puzzle }, move.s, move.t, r);
+          descriptions.push(describePlaybackMove(cur, move, next));
+          boards.push(next);
+          cur = next;
+        });
+        solverPlayback = { boards: boards, moves: solution.path, descriptions: descriptions, index: 0, playerMoves: state.moves };
+        panel.hidden = false;
+        renderSolverPlayback();
+        el("solver-heading").focus();
+        announce("Watch the solver. A shortest solution takes " + solution.path.length + " pours. You are at the starting board. Use Next step to follow it pour by pour.");
+      }
+      function stepSolver(delta) {
+        if (!solverPlayback) return;
+        var next = solverPlayback.index + delta;
+        if (next < 0) next = 0;
+        if (next > solverPlayback.moves.length) next = solverPlayback.moves.length;
+        solverPlayback.index = next;
+        renderSolverPlayback();
+      }
+      function toggleSolverPlay() {
+        if (!solverPlayback) return;
+        if (solverTimer) { stopSolverPlayback(); announce("Solver playback paused at step " + solverPlayback.index + " of " + solverPlayback.moves.length + "."); return; }
+        if (solverPlayback.index >= solverPlayback.moves.length) solverPlayback.index = 0;
+        el("btn-solver-play").textContent = "Pause";
+        announce("Playing the solver's solution. It will advance one pour at a time.");
+        solverTimer = setInterval(function () {
+          if (!solverPlayback || solverPlayback.index >= solverPlayback.moves.length) { stopSolverPlayback(); return; }
+          stepSolver(1);
+        }, 2000);
+        renderSolverPlayback();
+      }
+
+      /* ---------- Rendering: progress, shops, dailies, endless ---------- */
+      function starString(n) { var s = ""; for (var i = 0; i < 3; i++) s += i < n ? "★" : "☆"; return s; }
+      function continueTarget() {
+        var idx = firstUnfinishedLevel();
+        var allDone = LEVELS.every(function (lv) { return !!save.completed[lv.id]; });
+        if (!allDone) return { label: "Continue — " + LEVELS[idx].displayName, kind: "campaign", idx: idx };
+        return { label: "Continue — Endless Brew " + save.endlessNext, kind: "endless", num: save.endlessNext };
+      }
+      function renderProgress() {
+        var done = LEVELS.filter(function (lv) { return !!save.completed[lv.id]; }).length;
+        el("stat-total-stars").textContent = String(totalStars());
+        el("stat-campaign-stars").textContent = campaignStars() + " of " + (LEVELS.length * 3);
+        el("stat-daily-stars").textContent = String(dailyStars());
+        el("stat-endless-stars").textContent = String(endlessStarsTotal());
+        el("stat-levels-done").textContent = done + " of " + LEVELS.length;
+        el("stat-streak").textContent = save.streakCount + (save.streakCount === 1 ? " day" : " days") + (save.streakBest > save.streakCount ? " (best " + save.streakBest + ")" : "");
+        el("stat-endless-best").textContent = save.endlessBest ? "Brew " + save.endlessBest : "none yet";
+        var totalNow = totalStars();
+        var curTitle = titleForStars(totalNow), nextTitle = nextTitleForStars(totalNow);
+        el("stat-title").textContent = curTitle.name;
+        el("rewards-summary").textContent = nextTitle
+          ? "Your title is " + curTitle.name + ". Next title: " + nextTitle.name + " at " + nextTitle.stars + " total stars — " + (nextTitle.stars - totalNow) + (nextTitle.stars - totalNow === 1 ? " star" : " stars") + " to go."
+          : "Your title is " + curTitle.name + " — the highest title there is. Every milestone is earned.";
+        el("title-flavor").textContent = curTitle.flavor || "";
+        var ladder = el("title-ladder");
+        ladder.innerHTML = "";
+        TITLES.forEach(function (t) {
+          var li = document.createElement("li");
+          var earned = totalNow >= t.stars;
+          var head = document.createElement("strong");
+          head.textContent = t.name + " · " + t.stars + (t.stars === 1 ? " star" : " stars") + (earned ? " · earned" : " · not yet");
+          li.appendChild(head);
+          if (t.flavor) {
+            var fp = document.createElement("p");
+            fp.className = "title-flavor";
+            fp.textContent = t.flavor;
+            li.appendChild(fp);
+          }
+          ladder.appendChild(li);
+        });
+        el("ingredient-note").textContent = citrineDiscovered()
+          ? "Ingredients discovered: Ember, Verdant, Azure, Amethyst, and Citrine — the golden fifth potion, first brewed in the Moonlit Still and in endless brews from brew 13 onward."
+          : "Ingredients discovered: Ember, Verdant, Azure, and Amethyst. A fifth potion, golden Citrine, is still to be discovered — it first appears in the Moonlit Still, the third shop.";
+        var parts = [];
+        if (done === 0 && totalStars() === 0) parts.push("You have not finished a level yet. The Copper Kettle is open below, starting with Level 1 — First Brew.");
+        else if (done === 0) parts.push("You have earned " + totalStars() + " total stars (" + campaignStars() + " campaign, " + dailyStars() + " daily, " + endlessStarsTotal() + " endless). The Copper Kettle is open below, starting with Level 1 — First Brew.");
+        else if (done === LEVELS.length) parts.push("You have finished all sixteen levels across the four shops and earned " + totalStars() + " total stars (" + campaignStars() + " campaign, " + dailyStars() + " daily, " + endlessStarsTotal() + " endless). The daily puzzles and endless mode are still open.");
+        else parts.push("You have finished " + done + " of " + LEVELS.length + " levels and earned " + totalStars() + " total stars (" + campaignStars() + " campaign, " + dailyStars() + " daily, " + endlessStarsTotal() + " endless). Your place is saved — Continue takes you to the next unfinished level.");
+        if (save.lastDailyDate === todayStr()) parts.push("You have finished a daily puzzle today, so today's streak is safe.");
+        parts.push("Your title is " + curTitle.name + (nextTitle ? "; the next title, " + nextTitle.name + ", comes at " + nextTitle.stars + " total stars." : ", the highest title there is."));
+        el("progress-summary").textContent = parts.join(" ");
+        el("btn-continue").textContent = continueTarget().label;
+      }
+      function renderShops() {
+        var wrap = el("shops");
+        wrap.innerHTML = "";
+        SHOPS.forEach(function (shop, si) {
+          var levels = [];
+          LEVELS.forEach(function (lv, i) { if (lv.shop === si) levels.push(i); });
+          var shopUnlocked = isLevelUnlocked(levels[0]);
+          var panel = document.createElement("section");
+          panel.className = "panel shop" + (shopUnlocked ? "" : " locked");
+          var h = document.createElement("h3");
+          h.textContent = shop.name + (shopUnlocked ? "" : " — locked");
+          panel.appendChild(h);
+          var feel = document.createElement("p");
+          feel.textContent = shop.feel;
+          panel.appendChild(feel);
+          var prog = document.createElement("p");
+          prog.className = "shop-progress";
+          if (!shopUnlocked) {
+            var prev = LEVELS[levels[0] - 1];
+            prog.textContent = "This shop opens when you finish " + prev.displayName + ".";
+          } else {
+            var doneCount = levels.filter(function (i) { return !!save.completed[LEVELS[i].id]; }).length;
+            var stars = 0;
+            levels.forEach(function (i) { var c = save.completed[LEVELS[i].id]; if (c) stars += c.stars || 0; });
+            prog.textContent = doneCount + " of " + levels.length + " levels finished · " + stars + " of " + (levels.length * 3) + " stars.";
+          }
+          panel.appendChild(prog);
+          var picker = document.createElement("div");
+          picker.className = "level-picker";
+          picker.setAttribute("role", "group");
+          picker.setAttribute("aria-label", "Levels in " + shop.name);
+          levels.forEach(function (i) {
+            var lv = LEVELS[i];
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "level-btn";
+            var c = save.completed[lv.id];
+            var locked = !isLevelUnlocked(i);
+            b.textContent = lv.displayName + " · " + lv.diff + (c ? " · " + starString(c.stars) : locked ? " · Locked" : "");
+            b.setAttribute("aria-pressed", state && state.puzzle.kind === "campaign" && state.levelIdx === i ? "true" : "false");
+            if (locked) {
+              b.disabled = true;
+              b.setAttribute("aria-label", lv.displayName + ", " + lv.diff + ". Locked. Finish " + LEVELS[i - 1].displayName + " to unlock it.");
+            }
+            b.addEventListener("click", function () { startCampaignLevel(i, true); });
+            picker.appendChild(b);
+          });
+          panel.appendChild(picker);
+          wrap.appendChild(panel);
+        });
+      }
+      function renderDailyPanel() {
+        el("daily-date").textContent = "Today is " + todayLabel() + ". New puzzles arrive at midnight, your time.";
+        var ts = todayStr();
+        [0, 1].forEach(function (which) {
+          var rec = save.daily[ts + "-" + which];
+          el("daily-" + which + "-status").textContent = rec
+            ? "Finished today in " + rec.moves + (rec.moves === 1 ? " move" : " moves") + " — " + rec.stars + (rec.stars === 1 ? " star" : " stars") + " " + starString(rec.stars) + ". You can play it again, but the streak only counts once a day."
+            : "Not finished yet today.";
+          el("btn-daily-" + which).textContent = rec ? "Play Daily " + (which + 1) + " again" : "Play Daily " + (which + 1);
+        });
+        var note;
+        if (save.lastDailyDate === ts) note = "Your daily streak is " + save.streakCount + (save.streakCount === 1 ? " day" : " days") + ", and today is already counted. Best streak: " + save.streakBest + ".";
+        else if (save.lastDailyDate === datePlusDays(ts, -1)) note = "Your daily streak is " + save.streakCount + (save.streakCount === 1 ? " day" : " days") + ". Finish a daily puzzle today to keep it going. Best streak: " + save.streakBest + ".";
+        else if (save.streakCount > 0) note = "Your streak ended at " + save.streakCount + (save.streakCount === 1 ? " day" : " days") + " (best: " + save.streakBest + "). Finish a daily puzzle today to start a new one.";
+        else note = "No daily streak yet. Finish either daily puzzle today to start one.";
+        note += " Daily stars in total: " + dailyStars() + ". Total stars across all modes: " + totalStars() + ".";
+        el("daily-streak-note").textContent = note;
+      }
+      function renderEndlessPanel() {
+        el("endless-status").textContent = save.endlessBest
+          ? "Your next endless brew is number " + save.endlessNext + ". Your best so far is brew " + save.endlessBest + ". Endless stars in total: " + endlessStarsTotal() + ". Total stars across all modes: " + totalStars() + "."
+          : "You have not finished an endless brew yet. Your first one is ready. Endless stars in total: " + endlessStarsTotal() + ".";
+        el("btn-endless").textContent = "Play Endless Brew " + save.endlessNext;
+      }
+
+      function renderStatus() {
+        var pz = state.puzzle;
+        el("stat-moves").textContent = String(state.moves);
+        el("stat-par").textContent = pz.par == null ? "not computed" : String(pz.par);
+        el("stat-stars").textContent = pz.par == null ? "finish to earn a star" :
+          "3 stars at " + pz.par + " moves · 2 stars at " + pz.twoStar + " or fewer";
+        if (state.selected === null) el("stat-hand").textContent = "nothing";
+        else {
+          var run = topRun(state, state.selected);
+          el("stat-hand").textContent = run ? run.count + " × " + POTIONS[run.potion].name + " from " + flaskName(state.selected) : flaskName(state.selected);
+        }
+      }
+
+      function renderCounts() {
+        var present = {};
+        state.puzzle.flasks.forEach(function (f) { f.forEach(function (l) { present[l.p] = true; }); });
+        var list = el("counts-list");
+        list.innerHTML = "";
+        Object.keys(present).forEach(function (p) {
+          var visible = 0;
+          state.board.forEach(function (f) { f.layers.forEach(function (l) { if (l.p === p && l.revealed) visible++; }); });
+          var li = document.createElement("li");
+          var dot = document.createElement("span");
+          dot.className = "dot"; dot.style.background = POTIONS[p].color; dot.setAttribute("aria-hidden", "true");
+          li.appendChild(dot);
+          li.appendChild(document.createTextNode(POTIONS[p].name + ": " + visible + " of " + CAP + " visible"));
+          list.appendChild(li);
+        });
+        var clouded = 0;
+        state.board.forEach(function (f) { f.layers.forEach(function (l) { if (!l.revealed) clouded++; }); });
+        el("counts-clouded").textContent = clouded === 0 ? "No clouded layers remain hidden." :
+          clouded + (clouded === 1 ? " clouded layer is" : " clouded layers are") + " still hidden.";
+      }
+
+      function slotEl(l, inHand) {
+        var d = document.createElement("div");
+        if (!l) { d.className = "slot empty"; d.textContent = "empty space"; return d; }
+        d.className = "slot" + (l.crystal ? " crystal" : "") + (inHand ? " in-hand" : "");
+        if (!l.revealed) { d.classList.add("clouded"); d.textContent = "Clouded"; return d; }
+        d.style.background = POTIONS[l.p].color;
+        d.style.color = "#ffffff";
+        var name = document.createElement("span");
+        name.textContent = POTIONS[l.p].name;
+        d.appendChild(name);
+        if (l.crystal) {
+          var tag = document.createElement("span");
+          tag.className = "tag"; tag.textContent = "crystallized";
+          d.appendChild(tag);
+        }
+        return d;
+      }
+
+      function renderBoard() {
+        boardEl.innerHTML = "";
+        state.board.forEach(function (f, i) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "flask" + (state.selected === i ? " picked" : "") + (isCompleteFlask(f) ? " complete" : "");
+          btn.dataset.idx = String(i);
+          var label = describeFlask(state, i);
+          if (state.selected === i) label += " Picked up. Activate again to put it back down, or choose another flask to pour into.";
+          else if (state.selected !== null) label += " Activate to try pouring the picked-up potion here.";
+          else label += " Activate to pick up this flask.";
+          btn.setAttribute("aria-label", label);
+
+          var head = document.createElement("div");
+          head.className = "flask-head";
+          var nm = document.createElement("span");
+          nm.className = "flask-name"; nm.textContent = flaskName(i);
+          head.appendChild(nm);
+          if (isSealedLocked(state, i)) {
+            var sb = document.createElement("span");
+            sb.className = "badge seal"; sb.textContent = "Wax-sealed";
+            head.appendChild(sb);
+          } else if (isCompleteFlask(f)) {
+            var cb = document.createElement("span");
+            cb.className = "badge good"; cb.textContent = "Complete";
+            head.appendChild(cb);
+          } else if (state.selected === i) {
+            var hb = document.createElement("span");
+            hb.className = "badge hand";
+            var run = topRun(state, i);
+            hb.textContent = run ? "Picked up: " + run.count + " × " + POTIONS[run.potion].name : "Picked up";
+            head.appendChild(hb);
+          }
+          btn.appendChild(head);
+
+          var stack = document.createElement("div");
+          stack.className = "stack";
+          var runInfo = state.selected === i ? topRun(state, i) : null;
+          for (var slot = CAP - 1; slot >= 0; slot--) {
+            var l = f.layers[slot] || null;
+            var inHand = !!(runInfo && l && slot >= f.layers.length - runInfo.count);
+            stack.appendChild(slotEl(l, inHand));
+          }
+          btn.appendChild(stack);
+
+          btn.addEventListener("click", function () { activateFlask(i); });
+          btn.addEventListener("focus", function () { state.focusIdx = i; updatePanel(); });
+          boardEl.appendChild(btn);
+        });
+      }
+
+      function renderTextBoard() {
+        var list = el("text-board");
+        list.innerHTML = "";
+        state.board.forEach(function (f, i) {
+          var li = document.createElement("li");
+          var strong = document.createElement("strong");
+          strong.textContent = flaskName(i) + ": ";
+          li.appendChild(strong);
+          li.appendChild(document.createTextNode(describeFlask(state, i).replace(flaskName(i) + " — ", "")));
+          list.appendChild(li);
+        });
+      }
+
+      function updatePanel() {
+        var main = el("panel-main"), finder = el("panel-finder");
+        finder.innerHTML = "";
+        if (state.selected === null) {
+          var i = state.focusIdx;
+          main.textContent = describeFlask(state, i) + " Pick up a flask to see where its top potion can go.";
+          return;
+        }
+        var s = state.selected, run = topRun(state, s);
+        var dests = validDestinations(state, s);
+        if (state.focusIdx !== s) {
+          main.textContent = previewText(state, s, state.focusIdx);
+          var focusCheck = canPour(state, s, state.focusIdx);
+          if (focusCheck.ok && isPourDeadEnd(state, s, state.focusIdx, focusCheck)) {
+            main.textContent += " Warning — dead end: " + deadEndText(state, s, state.focusIdx, focusCheck) + " If you try this pour, the game will check with you before making it.";
+          }
+        }
+        else if (run) main.textContent = "You picked up " + run.count + (run.count === 1 ? " layer" : " layers") + " of " + POTIONS[run.potion].name + " from " + flaskName(s) + ". Choose a flask to pour into.";
+        if (dests.length) {
+          var h = document.createElement("h3");
+          h.textContent = "Pour finder: " + flaskName(s) + " can pour into";
+          finder.appendChild(h);
+          var ul = document.createElement("ul");
+          dests.forEach(function (d) {
+            var li = document.createElement("li");
+            var dst = state.board[d.idx];
+            li.textContent = flaskName(d.idx) + (dst.layers.length ? " (top: " + POTIONS[dst.layers[dst.layers.length - 1].p].name + ")" : " (empty)") +
+              " — would take " + d.move + (d.move === 1 ? " layer" : " layers") + " of " + POTIONS[d.run.potion].name + ".";
+            ul.appendChild(li);
+          });
+          finder.appendChild(ul);
+        } else {
+          var p = document.createElement("p");
+          p.textContent = "Pour finder: there is nowhere " + flaskName(s) + " can pour right now. Put it back down and try another flask, or undo.";
+          finder.appendChild(p);
+        }
+      }
+
+      function renderAll() {
+        renderProgress();
+        renderShops();
+        renderDailyPanel();
+        renderEndlessPanel();
+        el("puzzle-title").textContent = state.puzzle.displayName + " · " + state.puzzle.diff +
+          (state.puzzle.kind === "campaign" ? " · " + SHOPS[LEVELS[state.levelIdx].shop].name : "");
+        el("level-desc").textContent = state.puzzle.desc +
+          (state.puzzle.par != null ? " Par is " + state.puzzle.par + " moves." : "");
+        renderStatus();
+        renderCounts();
+        renderBoard();
+        renderTextBoard();
+        updatePanel();
+        var comp = el("completion");
+        if (!state.won) comp.hidden = true;
+      }
+
+      function refocusFlask(i) {
+        var btns = boardEl.querySelectorAll(".flask");
+        if (btns[i]) btns[i].focus();
+      }
+
+      /* ---------- Actions ---------- */
+      function activateFlask(i) {
+        state.focusIdx = i;
+        if (state.won) { announce("This level is complete. Undo, restart, or choose another level to keep playing."); return; }
+        if (state.selected === null) {
+          if (isSealedLocked(state, i)) { announce(flaskName(i) + " is wax-sealed. It opens when you complete " + flaskName(state.board[i].sealedUntil) + "."); renderAll(); refocusFlask(i); return; }
+          if (isCompleteFlask(state.board[i])) { announce(flaskName(i) + " is complete. It cannot be poured."); renderAll(); refocusFlask(i); return; }
+          if (!state.board[i].layers.length) { announce(flaskName(i) + " is empty. There is nothing to pick up."); renderAll(); refocusFlask(i); return; }
+          var run = topRun(state, i);
+          if (!run) { announce("The top of " + flaskName(i) + " is crystallized and cannot be poured."); renderAll(); refocusFlask(i); return; }
+          state.selected = i;
+          var dests = validDestinations(state, i);
+          announce("Picked up " + run.count + (run.count === 1 ? " layer" : " layers") + " of " + POTIONS[run.potion].name + " from " + flaskName(i) + ". " +
+            (dests.length ? "It can pour into " + dests.map(function (d) { return flaskName(d.idx); }).join(", ") + "." : "There is nowhere it can pour right now."));
+          renderAll(); refocusFlask(i);
+          return;
+        }
+        if (state.selected === i) {
+          state.selected = null;
+          announce("Put " + flaskName(i) + " back down.");
+          renderAll(); refocusFlask(i);
+          return;
+        }
+        var s = state.selected;
+        var r = canPour(state, s, i);
+        if (!r.ok) {
+          var alt = null;
+          if (!isSealedLocked(state, i) && !isCompleteFlask(state.board[i]) && state.board[i].layers.length && topRun(state, i)) alt = i;
+          if (alt !== null) {
+            state.selected = alt;
+            var arun = topRun(state, alt);
+            announce("Cannot pour there. " + r.reason + " Picked up " + arun.count + (arun.count === 1 ? " layer" : " layers") + " of " + POTIONS[arun.potion].name + " from " + flaskName(alt) + " instead.");
+          } else {
+            announce("Cannot pour there. " + r.reason + " " + flaskName(s) + " is still picked up.");
+          }
+          renderAll(); refocusFlask(i);
+          return;
+        }
+        if (isPourDeadEnd(state, s, i, r)) {
+          pendingPour = { s: s, d: i, r: r };
+          el("deadend-text").textContent = deadEndText(state, s, i, r) + " You can pour anyway if you want to explore it — the stuck detector will offer to undo you back afterwards — or cancel and keep " + flaskName(s) + " picked up.";
+          el("deadend-panel").hidden = false;
+          var hintP = el("hint-panel"); if (hintP) hintP.hidden = true;
+          announce("Dead-end warning. " + deadEndText(state, s, i, r) + " The pour has not been made. Choose Pour anyway or Cancel this pour.");
+          el("deadend-heading").focus();
+          return;
+        }
+        doPour(s, i, r);
+      }
+
+      function doPour(s, d, r) {
+        hideSolverHelpPanels();
+        playPour(0);
+        state.history.push(snapshot(state));
+        var src = state.board[s], dst = state.board[d];
+        var wasComplete = state.board.map(function (f) { return isCompleteFlask(f); });
+        var dstWasEmpty = dst.layers.length === 0;
+        var dstTopBefore = dstWasEmpty ? null : dst.layers[dst.layers.length - 1];
+        var dstTopName = dstTopBefore ? (dstTopBefore.revealed ? POTIONS[dstTopBefore.p].name : "a clouded layer") : null;
+        var partialNote = r.move < r.run.count ? " Only " + r.move + " of the " + r.run.count + " layers fit; the rest stayed in " + flaskName(s) + "." : "";
+        for (var k = 0; k < r.move; k++) dst.layers.push(src.layers.pop());
+        state.moves++;
+        state.selected = null;
+        var notes = [];
+        notes.push("Poured " + r.move + (r.move === 1 ? " layer" : " layers") + " of " + POTIONS[r.run.potion].name + " from " + flaskName(s) + " into " + flaskName(d) + ". Move " + state.moves + ".");
+        var uncoveredText;
+        if (!src.layers.length) {
+          uncoveredText = flaskName(s) + " was left empty, so nothing was uncovered in it.";
+        } else {
+          var under = src.layers[src.layers.length - 1];
+          if (!under.revealed) {
+            under.revealed = true;
+            notes.push("Uncovered in " + flaskName(s) + ": " + POTIONS[under.p].name + ".");
+            uncoveredText = "Uncovered a clouded layer in " + flaskName(s) + ", revealed as " + POTIONS[under.p].name + ".";
+          } else {
+            uncoveredText = "Uncovered " + POTIONS[under.p].name + " in " + flaskName(s) + ".";
+          }
+        }
+        var buriedText = dstWasEmpty ? flaskName(d) + " was empty, so nothing was buried." : "Buried " + dstTopName + " in " + flaskName(d) + " under the poured " + POTIONS[r.run.potion].name + ".";
+        var extraNotes = [];
+        var flaskCompletedNow = false, sealBrokeNow = false;
+        state.board.forEach(function (f, fi) {
+          if (!wasComplete[fi] && isCompleteFlask(f)) { flaskCompletedNow = true; var cn = flaskName(fi) + " is complete: four layers of " + POTIONS[f.layers[0].p].name + "."; notes.push(cn); extraNotes.push(cn); }
+        });
+        state.board.forEach(function (f, fi) {
+          if (f.sealedUntil !== null && !f.unsealed && isCompleteFlask(state.board[f.sealedUntil])) {
+            f.unsealed = true;
+            sealBrokeNow = true;
+            if (f.layers.length) {
+              var inside = [];
+              for (var j = f.layers.length - 1; j >= 0; j--) inside.push(layerLabel(f.layers[j]));
+              var sn = "The wax seal on " + flaskName(fi) + " breaks. It is open now, and it is not empty: inside, top to bottom, are " + inside.join(", ") + ".";
+              notes.push(sn); extraNotes.push(sn);
+            } else {
+              var sn2 = "The wax seal on " + flaskName(fi) + " breaks. It is open now.";
+              notes.push(sn2); extraNotes.push(sn2);
+            }
+          }
+        });
+        if (sealBrokeNow) playSealBreak(0.3);
+        if (flaskCompletedNow) playTinkle(sealBrokeNow ? 0.65 : 0.35);
+        var logEntry = "Move " + state.moves + ": Poured " + r.move + (r.move === 1 ? " layer" : " layers") + " of " + POTIONS[r.run.potion].name + " from " + flaskName(s) + " into " + flaskName(d) + "." + partialNote + " " + uncoveredText + " " + buriedText + (extraNotes.length ? " " + extraNotes.join(" ") : "");
+        if (!state.logEvents) state.logEvents = [];
+        if (!state.pourStack) state.pourStack = [];
+        state.logEvents.push(logEntry);
+        state.pourStack.push(logEntry);
+        if (checkWon(state)) {
+          state.won = true;
+          checkStuckAfterPour();
+          hideSolverHelpPanels();
+          renderAll();
+          showCompletion();
+          announce(notes.join(" ") + " Level complete!");
+          return;
+        }
+        var isStuck = checkStuckAfterPour();
+        if (isStuck) notes.push("You are stuck: no sequence of pours finishes the level from here. The last good position was at " + state.lastGoodMoves + (state.lastGoodMoves === 1 ? " move" : " moves") + ", and a panel below offers to undo you back to it.");
+        announce(notes.join(" "));
+        renderAll();
+        if (isStuck && state.stuckDismissedAt !== state.moves) showStuckPanel();
+        refocusFlask(d);
+      }
+
+      function starsFor(moves, par) {
+        if (par == null) return 1;
+        if (moves <= par) return 3;
+        if (moves <= par + Math.floor(par / 4)) return 2;
+        return 1;
+      }
+      function showCompletion() {
+        var pz = state.puzzle;
+        var stars = starsFor(state.moves, pz.par);
+        el("completion-stars").textContent = starString(stars);
+        var txt = "You finished " + pz.displayName + " in " + state.moves + " moves. Par is " + pz.par + ". ";
+        if (stars === 3) txt += "Three stars: you matched par, the fewest moves possible.";
+        else if (stars === 2) txt += "Two stars: within a quarter more than par (" + pz.twoStar + " moves or fewer).";
+        else txt += "One star for finishing. Restart the level to chase a better score.";
+        txt += " You earned " + stars + (stars === 1 ? " star" : " stars") + ".";
+        el("completion-text").textContent = txt;
+        var note = "";
+        if (!state.recorded) {
+          state.recorded = true;
+          note = recordWin(stars);
+        }
+        el("completion-note").textContent = note;
+        var nextBtn = el("btn-next");
+        nextAction = null;
+        if (pz.kind === "campaign" && pz.levelIdx < LEVELS.length - 1) {
+          nextBtn.hidden = false;
+          nextBtn.textContent = "Next level — " + LEVELS[pz.levelIdx + 1].title;
+          (function (idx) { nextAction = function () { startCampaignLevel(idx, true); }; })(pz.levelIdx + 1);
+        } else if (pz.kind === "daily" && pz.dailyWhich === 0) {
+          nextBtn.hidden = false;
+          nextBtn.textContent = "Play Daily 2 — The Evening Distillation";
+          nextAction = function () { startDaily(1, true); };
+        } else if (pz.kind === "endless") {
+          nextBtn.hidden = false;
+          nextBtn.textContent = "Next endless brew — Brew " + (pz.endlessNum + 1);
+          (function (n) { nextAction = function () { startEndless(n, true); }; })(pz.endlessNum + 1);
+        } else {
+          nextBtn.hidden = true;
+        }
+        el("completion").hidden = false;
+        renderProgress();
+        renderShops();
+        renderDailyPanel();
+        renderEndlessPanel();
+        el("completion-heading").focus();
+      }
+
+      function undo() {
+        if (!state.history.length) { announce("Nothing to undo."); return; }
+        hideSolverHelpPanels();
+        stopSolverPlayback();
+        var solverP = el("solver-panel"); if (solverP) solverP.hidden = true; solverPlayback = null;
+        var movesBefore = state.moves;
+        var undoneText = (state.pourStack && state.pourStack.length) ? state.pourStack.pop() : null;
+        var snap = state.history.pop();
+        restore(state, snap);
+        state.stuckDismissedAt = -1;
+        if (!checkWon(state)) {
+          var undoSolution = solveCachedFromGameBoard(state.board, state.puzzle);
+          if (undoSolution) { state.lastGoodSnap = snapshot(state); state.lastGoodMoves = state.moves; state.lastGoodHistoryLen = state.history.length; }
+        }
+        if (!state.logEvents) state.logEvents = [];
+        state.logEvents.push("Undo: Undid move " + movesBefore + (undoneText ? " — " + undoneText : "") + " Back to " + state.moves + (state.moves === 1 ? " move" : " moves") + ".");
+        announce("Undid the last pour. Moves: " + state.moves + ".");
+        renderAll();
+        refocusFlask(state.focusIdx);
+      }
+      function restart() {
+        hideSolverHelpPanels();
+        stopSolverPlayback();
+        var solverPr = el("solver-panel"); if (solverPr) solverPr.hidden = true; solverPlayback = null;
+        var movesBefore = state.moves;
+        var prevLog = (state.logEvents || []).slice();
+        var pz = state.puzzle;
+        var newState = freshState(pz);
+        newState.logEvents = prevLog;
+        newState.logEvents.push("Restart: Restarted " + pz.displayName + " after " + movesBefore + (movesBefore === 1 ? " move" : " moves") + ". Board reset to the starting board and moves reset to 0.");
+        state = newState;
+        announce(pz.displayName + " restarted. Moves: 0. Par is " + pz.par + ".");
+        renderAll();
+        refocusFlask(0);
+      }
+      function buildMoveLog() {
+        var pz = state.puzzle;
+        var lines = [];
+        lines.push("Flask & Flame — Move Log");
+        lines.push(pz.displayName + " (" + pz.diff + ")");
+        if (pz.kind === "campaign") lines.push("Shop: " + SHOPS[LEVELS[pz.levelIdx].shop].name + ".");
+        if (pz.par == null) lines.push("Par: not computed.");
+        else lines.push("Par: " + pz.par + " moves. 3 stars at " + pz.par + " moves, 2 stars at " + pz.twoStar + " or fewer, 1 star for finishing.");
+        lines.push("");
+        lines.push("Starting board:");
+        (state.startLines || boardLines(state.board)).forEach(function (l) { lines.push(l); });
+        lines.push("");
+        lines.push("Moves and actions, in order:");
+        if (state.logEvents && state.logEvents.length) {
+          state.logEvents.forEach(function (e, i) { lines.push((i + 1) + ". " + e); });
+        } else {
+          lines.push("No moves yet.");
+        }
+        lines.push("");
+        lines.push(state.won ? "Final board:" : "Current board:");
+        boardLines(state.board).forEach(function (l) { lines.push(l); });
+        lines.push("");
+        if (state.won) {
+          var stars = starsFor(state.moves, pz.par);
+          var explain = stars === 3 ? "matched par, the fewest moves possible" : stars === 2 ? "within a quarter more than par (" + pz.twoStar + " moves or fewer)" : "finished, above the 2-star band";
+          lines.push("Result: Finished in " + state.moves + " moves. Par is " + pz.par + ". Stars: " + stars + " of 3 — " + explain + ".");
+        } else if (pz.par == null) {
+          lines.push("Result: Not finished yet — " + state.moves + (state.moves === 1 ? " move" : " moves") + " so far.");
+        } else {
+          var diff = state.moves - pz.par;
+          var vsPar = state.moves <= pz.par ? state.moves + " moves so far, at or under par (" + pz.par + ")" : state.moves + " moves so far, " + diff + " over par (" + pz.par + ")";
+          lines.push("Result: Not finished yet — " + vsPar + ". No stars yet.");
+        }
+        return lines.join("\n");
+      }
+      function showLogFallback(text) {
+        var box = el("log-fallback");
+        var ta = el("log-text");
+        var status = el("copy-status");
+        if (box && ta) {
+          box.hidden = false;
+          ta.value = text;
+          if (status) status.textContent = "Automatic copy did not work. Your move log is in the text box below — select all and copy it manually.";
+          announce("Automatic copy did not work. Your move log is shown in a text box. Select all of it and copy it manually, then paste it into chat.");
+          ta.focus();
+          ta.select();
+        } else {
+          announce("Copy did not work. " + text);
+        }
+      }
+      function copyMoveLog() {
+        var text = buildMoveLog();
+        var status = el("copy-status");
+        function onSuccess() {
+          var box = el("log-fallback");
+          if (box) box.hidden = true;
+          if (status) status.textContent = "Move log copied. Paste it into chat to share it.";
+          announce("Move log copied. Paste it into chat to share it.");
+        }
+        function tryFallback() {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "absolute";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            if (ok) onSuccess(); else showLogFallback(text);
+          } catch (e) { showLogFallback(text); }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onSuccess, tryFallback);
+        } else {
+          tryFallback();
+        }
+      }
+
+      /* ---------- Story mode ----------
+         Campaign levels only: a short intro from Master Maren's notes is
+         shown before the puzzle, under a clear Story heading, with a skip
+         button. Daily and endless puzzles never show story. Restarting a
+         level does not show the intro again. */
+      function updateStoryPanel(puzzle) {
+        var panel = el("story-panel");
+        if (!panel) return false;
+        if (puzzle && puzzle.kind === "campaign" && puzzle.story) {
+          el("story-heading").textContent = "Story — " + puzzle.displayName;
+          el("story-text").textContent = puzzle.story;
+          panel.hidden = false;
+          return true;
+        }
+        panel.hidden = true;
+        return false;
+      }
+      function dismissStory() {
+        var panel = el("story-panel");
+        if (panel) panel.hidden = true;
+        announce("Story closed. " + state.puzzle.displayName + " — the flasks are ready. Par is " + state.puzzle.par + " moves.");
+        refocusFlask(0);
+      }
+
+      /* ---------- Starting puzzles ---------- */
+      function startPuzzle(puzzle, focusFirst) {
+        if (!puzzle) { announce("That puzzle could not be mixed. Try another one."); return; }
+        hideSolverHelpPanels();
+        stopSolverPlayback();
+        var solverPl = el("solver-panel"); if (solverPl) solverPl.hidden = true; solverPlayback = null;
+        solverCache = {};
+        state = freshState(puzzle);
+        announce(puzzle.displayName + ", " + puzzle.diff + ". " + puzzle.desc + " Par is " + puzzle.par + " moves.");
+        renderAll();
+        var storyShown = updateStoryPanel(puzzle);
+        if (storyShown && focusFirst) el("story-heading").focus();
+        else if (focusFirst) refocusFlask(0);
+      }
+      function startCampaignLevel(idx, focusFirst) {
+        if (!isLevelUnlocked(idx)) { announce(LEVELS[idx].displayName + " is locked. Finish " + LEVELS[idx - 1].displayName + " first."); return; }
+        save.lastKind = "campaign";
+        save.lastLevel = idx;
+        persistSave();
+        startPuzzle(campaignPuzzle(idx), focusFirst);
+      }
+      function startDaily(which, focusFirst) {
+        var pz = dailyPuzzle(which);
+        if (!pz) { announce("Today's daily puzzle could not be mixed. Try again in a moment."); return; }
+        save.lastKind = "daily";
+        persistSave();
+        startPuzzle(pz, focusFirst);
+      }
+      function startEndless(num, focusFirst) {
+        var pz = endlessPuzzle(num);
+        if (!pz) { announce("That endless brew could not be mixed. Try again in a moment."); return; }
+        save.lastKind = "endless";
+        persistSave();
+        startPuzzle(pz, focusFirst);
+      }
+
+      el("btn-continue").addEventListener("click", function () {
+        var t = continueTarget();
+        if (t.kind === "campaign") startCampaignLevel(t.idx, true);
+        else startEndless(t.num, true);
+        el("now-heading").scrollIntoView();
+      });
+      el("btn-reset-progress").addEventListener("click", function () {
+        el("reset-panel").hidden = false;
+        el("reset-heading").focus();
+      });
+      el("btn-reset-cancel").addEventListener("click", function () {
+        el("reset-panel").hidden = true;
+        el("btn-reset-progress").focus();
+        announce("Reset cancelled. Your progress is unchanged.");
+      });
+      el("btn-reset-confirm").addEventListener("click", function () {
+        var seed = save.endlessSeed;
+        save = defaultSave();
+        save.endlessSeed = seed;
+        persistSave();
+        el("reset-panel").hidden = true;
+        announce("All progress has been reset. The Copper Kettle is open, starting with Level 1 — First Brew.");
+        startCampaignLevel(0, true);
+      });
+      el("btn-daily-0").addEventListener("click", function () { startDaily(0, true); el("now-heading").scrollIntoView(); });
+      el("btn-daily-1").addEventListener("click", function () { startDaily(1, true); el("now-heading").scrollIntoView(); });
+      el("btn-endless").addEventListener("click", function () { startEndless(save.endlessNext, true); el("now-heading").scrollIntoView(); });
+
+      el("btn-story-start").addEventListener("click", dismissStory);
+      el("btn-story-skip").addEventListener("click", dismissStory);
+      el("btn-hint").addEventListener("click", showHint);
+      el("btn-hint-close").addEventListener("click", function () { el("hint-panel").hidden = true; el("btn-hint").focus(); });
+      el("btn-deadend-pour").addEventListener("click", function () {
+        if (!pendingPour) { el("deadend-panel").hidden = true; return; }
+        var pp = pendingPour;
+        el("deadend-panel").hidden = true;
+        pendingPour = null;
+        var r = canPour(state, pp.s, pp.d);
+        if (!r.ok) { announce("That pour is no longer possible. " + r.reason); renderAll(); refocusFlask(pp.d); return; }
+        doPour(pp.s, pp.d, r);
+      });
+      el("btn-deadend-cancel").addEventListener("click", function () {
+        var pp = pendingPour;
+        pendingPour = null;
+        el("deadend-panel").hidden = true;
+        announce("Pour cancelled. " + (pp ? flaskName(pp.s) + " is still picked up. Choose a different flask to pour into, or activate it again to put it back down." : ""));
+        renderAll();
+        if (pp) refocusFlask(pp.s);
+      });
+      el("btn-stuck-undo-good").addEventListener("click", undoToLastGood);
+      el("btn-stuck-undo-one").addEventListener("click", function () { undo(); });
+      el("btn-stuck-dismiss").addEventListener("click", function () {
+        state.stuckDismissedAt = state.moves;
+        el("stuck-panel").hidden = true;
+        announce("Staying in this position. It is still stuck — undo whenever you want to go back.");
+        refocusFlask(state.focusIdx);
+      });
+      el("btn-watch-solver").addEventListener("click", openSolverPlayback);
+      el("btn-solver-prev").addEventListener("click", function () { stopSolverPlayback(); stepSolver(-1); });
+      el("btn-solver-next").addEventListener("click", function () { stopSolverPlayback(); stepSolver(1); });
+      el("btn-solver-play").addEventListener("click", toggleSolverPlay);
+      el("btn-solver-restart-playback").addEventListener("click", function () { stopSolverPlayback(); if (solverPlayback) { solverPlayback.index = 0; renderSolverPlayback(); } });
+      el("btn-solver-close").addEventListener("click", function () { stopSolverPlayback(); el("solver-panel").hidden = true; solverPlayback = null; el("btn-watch-solver").focus(); });
+      el("btn-undo").addEventListener("click", undo);
+      el("btn-restart").addEventListener("click", restart);
+      el("btn-copy-log").addEventListener("click", copyMoveLog);
+      var copyCompleteBtn = el("btn-copy-log-complete");
+      if (copyCompleteBtn) copyCompleteBtn.addEventListener("click", copyMoveLog);
+      el("btn-again").addEventListener("click", restart);
+      el("btn-next").addEventListener("click", function () { if (nextAction) nextAction(); });
+      el("btn-board-focus").addEventListener("click", function () { el("textboard-heading").focus(); });
+
+      var soundSlider = el("sound-volume");
+      if (soundSlider) {
+        soundSlider.addEventListener("input", function () {
+          soundPrefs.volume = parseInt(soundSlider.value, 10) || 0;
+          if (soundPrefs.volume > 0 && soundPrefs.muted) soundPrefs.muted = false;
+          persistSoundPrefs();
+          applySoundVolume();
+          updateSoundUI();
+        });
+        soundSlider.addEventListener("change", function () { playPour(0); });
+      }
+      var soundMuteBtn = el("btn-sound-mute");
+      if (soundMuteBtn) soundMuteBtn.addEventListener("click", function () {
+        soundPrefs.muted = !soundPrefs.muted;
+        persistSoundPrefs();
+        applySoundVolume();
+        updateSoundUI();
+        if (soundPrefs.muted) announce("Sounds muted. Everything is still announced in text.");
+        else { announce("Sounds on. Volume: " + soundPrefs.volume + " percent."); playTinkle(0); }
+      });
+      updateSoundUI();
+
+      document.addEventListener("keydown", function (ev) {
+        var tag = (ev.target && ev.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        var onFlask = ev.target && ev.target.classList && ev.target.classList.contains("flask");
+        if (onFlask) {
+          var idx = parseInt(ev.target.dataset.idx, 10), n = state.board.length, next = null;
+          if (ev.key === "ArrowRight" || ev.key === "ArrowDown") next = (idx + 1) % n;
+          else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") next = (idx - 1 + n) % n;
+          else if (ev.key === "Home") next = 0;
+          else if (ev.key === "End") next = n - 1;
+          if (next !== null) { ev.preventDefault(); refocusFlask(next); return; }
+        }
+        if (ev.key === "Escape" && state.selected !== null) {
+          var s = state.selected;
+          state.selected = null;
+          announce("Put " + flaskName(s) + " back down.");
+          renderAll(); refocusFlask(state.focusIdx);
+          return;
+        }
+        if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+        var k = ev.key.toLowerCase();
+        if (k === "u") { ev.preventDefault(); undo(); }
+        else if (k === "r") { ev.preventDefault(); restart(); }
+        else if (k === "h") { ev.preventDefault(); showHint(); }
+      });
+
+      // Resume where the player left off: the next unfinished level, or the
+      // level they last opened if everything is finished.
+      (function boot() {
+        var idx = firstUnfinishedLevel();
+        if (save.lastKind === "campaign" && save.completed[LEVELS[save.lastLevel] ? LEVELS[save.lastLevel].id : ""] && idx === LEVELS.length - 1) idx = save.lastLevel;
+        startPuzzle(campaignPuzzle(idx), false);
+      })();
+    </script>
+  </body>
+</html>
